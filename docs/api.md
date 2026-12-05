@@ -5,11 +5,12 @@ The authenticated control plane uses `/api/v1`. Its exact machine-readable contr
 ## Authentication
 
 1. `GET /auth/session` establishes an anonymous HttpOnly cookie and returns a CSRF token.
-2. `POST /auth/login` accepts email/password with `Origin` and `X-CSRF-Token` headers; successful authentication rotates the session.
+2. `POST /auth/login` accepts email/password with `Origin` and `X-CSRF-Token` headers; successful authentication rotates the session. When the account has two-step sign-in on, it instead returns `{"user": null, "mfa_required": true, "csrf": ...}` with a short pending session that no protected route accepts. `POST /auth/mfa/verify` with `code` (six digits) or `recovery_code` completes sign-in and rotates the session again.
 3. Preserve the returned CSRF token for subsequent mutations. `POST /auth/logout` revokes the session.
 4. `POST /auth/register` is controlled by `SH_REGISTRATION_ENABLED`. The hosted release uses operator-managed account creation.
+5. `POST /auth/mfa/enroll` returns a new authenticator key; `POST /auth/mfa/confirm` with a current `code` and the account `password` turns two-step sign-in on and returns single-use recovery codes once; `POST /auth/mfa/disable` with a current code or recovery code turns it off. `GET /auth/session` reports `mfa_required` while a sign-in is pending.
 
-Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin writes and missing/stale CSRF tokens are refused. Passwords are Argon2 hashed. Email ownership verification, self-service password recovery and administrator MFA are future work; operators create/recover accounts through a private verified process.
+Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin writes and missing/stale CSRF tokens are refused. Passwords are Argon2 hashed. Opt-in TOTP two-step sign-in is available to every account (see [security](security.md)). Email ownership verification and self-service password recovery are future work; operators create/recover accounts through a private verified process.
 
 ## Resources
 
@@ -29,7 +30,7 @@ Inspect OpenAPI for exact methods, schemas and paths. All writes require session
 
 ## Limits, errors and compatibility
 
-The v1 wire contract limits names to 80 characters, titles to 100, ordinary text to 4,000, artifacts to 20,000 and criteria to 20. Passwords require 12–128 characters. Settings own body, list, task/source/run quotas and request budgets. Responses use stable error codes, including 401 authentication, 403 permission/CSRF, 404 inaccessible objects, 409 stale/conflicting work, 422 invalid input, 429 exhausted budget and 503 unavailable readiness. Lists are bounded, not an unbounded historical export API.
+The v1 wire contract limits names to 80 characters, titles to 100, ordinary text to 4,000, artifacts to 20,000 and criteria to 20. Passwords require 12–128 characters. Settings own body, list, task/source/run quotas and request budgets. Responses use stable error codes, including 401 authentication or a wrong password/code, 403 permission/CSRF, 404 inaccessible objects, 409 stale/conflicting work, 422 invalid input, 423 two-step codes locked after repeated failures, 429 exhausted budget and 503 unavailable readiness. Lists are bounded, not an unbounded historical export API.
 
 Mutations use task revisions and action request keys where supported. Reusing keys cannot create duplicate consequential actions. Following a timeout, inspect the recorded run/delivery before retrying. Breaking wire-contract changes require a new API version and migration notes.
 

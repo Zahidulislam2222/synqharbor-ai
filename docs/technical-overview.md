@@ -6,11 +6,11 @@ PostgreSQL owns run claims, leases, attempts, artifacts, approvals, audit events
 
 Git preparation occurs in an isolated clone with installed hooks. Publication compares the expected reference atomically and uses the native index lock. An uncertain post-publication result stays reserved for read-only reconciliation. Dedicated operator-owned repositories must not be edited manually during installation.
 
-Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote providers and external publishing connectors require additional engineering and authorization. Tenant RLS, administrator MFA and multi-region failover remain roadmap gates; application authorization and restricted database roles are the present boundary.
+Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote providers and external publishing connectors require additional engineering and authorization. Tenant RLS and multi-region failover remain roadmap gates (opt-in two-step sign-in is implemented); application authorization and restricted database roles are the present boundary.
 
-The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. General connectors, autonomous scheduling, administrator MFA, database RLS, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
+The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. General connectors, autonomous scheduling, database RLS, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
 
-The authoritative detailed roadmap is BUILD-PLAN.md, which contains ten phases, five parallel workstreams per phase, deploy/rollback gates and 57 specified acceptance scenarios. A specified scenario is not a passing test.
+The authoritative detailed roadmap is BUILD-PLAN.md, which retains ten phases, five parallel workstreams per phase, deploy/rollback gates and the 57 original acceptance scenarios. Current additional gates and implementation statuses are maintained in that plan. A specified scenario is not a passing test.
 
 Every phase coordinates frontend, backend, agent/integration, infrastructure and quality work. Every phase ships a scoped increment with rollback; exit criteria are verified in the intended environment before that phase is marked complete.
 
@@ -18,7 +18,7 @@ Every phase coordinates frontend, backend, agent/integration, infrastructure and
 
 The authenticated control plane uses /api/v1. Its exact machine-readable contract is GET /api/v1/openapi.json. /api/v1/health checks database connectivity and migration head; inference and sandbox qualification are separate readiness checks.
 
-Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin writes and missing/stale CSRF tokens are refused. Passwords are Argon2 hashed. Email ownership verification, self-service password recovery and administrator MFA are future work; operators create/recover accounts through a private verified process.
+Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin writes and missing/stale CSRF tokens are refused. Passwords are Argon2 hashed. Opt-in TOTP two-step sign-in is available to every account. Email ownership verification and self-service password recovery are future work; operators create/recover accounts through a private verified process.
 
 Inspect OpenAPI for exact methods, schemas and paths. All writes require session/CSRF validation; object access additionally requires workspace membership and the appropriate role. Repository grants have no self-authorizing HTTP route.
 
@@ -38,7 +38,7 @@ PostgreSQL owns run claims, leases, attempts, artifacts, approvals, audit events
 
 Git preparation occurs in an isolated clone with installed hooks. Publication compares the expected reference atomically and uses the native index lock. An uncertain post-publication result stays reserved for read-only reconciliation. Dedicated operator-owned repositories must not be edited manually during installation.
 
-Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote providers and external publishing connectors require additional engineering and authorization. Tenant RLS, administrator MFA and multi-region failover remain roadmap gates; application authorization and restricted database roles are the present boundary.
+Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote providers and external publishing connectors require additional engineering and authorization. Tenant RLS and multi-region failover remain roadmap gates (opt-in two-step sign-in is implemented); application authorization and restricted database roles are the present boundary.
 
 # Page 4 — Identity, permissions and data
 
@@ -48,7 +48,7 @@ Task revisions and artifact hashes bind approvals to exact content. Two distinct
 
 The web service has no code execution route. Workers use pinned local model digests, structured responses, bounded correction rounds and separate review contexts. Protected test answers remain outside the model and guest. Rootless gVisor uses a read-only minimal rootfs, no guest network, no host credentials, fresh case processes and CPU/memory/process/output/time limits. Candidate output is untrusted data.
 
-Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available; application administrator MFA remains a roadmap item.
+Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available. Application accounts can turn on TOTP two-step sign-in; requiring it for workspace owners is a setting.
 
 Application-level authorization is implemented; PostgreSQL tenant RLS is a planned additional defense. Disk/volume encryption, independent penetration testing, supply-chain attestation, automated privacy erasure and continuous capacity testing require deployment-specific qualification. No scanner result establishes blanket security certification.
 
@@ -100,7 +100,7 @@ Task revisions and artifact hashes bind approvals to exact content. Two distinct
 
 The web service has no code execution route. Workers use pinned local model digests, structured responses, bounded correction rounds and separate review contexts. Protected test answers remain outside the model and guest. Rootless gVisor uses a read-only minimal rootfs, no guest network, no host credentials, fresh case processes and CPU/memory/process/output/time limits. Candidate output is untrusted data.
 
-Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available; application administrator MFA remains a roadmap item.
+Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available. Application accounts can turn on TOTP two-step sign-in; requiring it for workspace owners is a setting.
 
 Application-level authorization is implemented; PostgreSQL tenant RLS is a planned additional defense. Disk/volume encryption, independent penetration testing, supply-chain attestation, automated privacy erasure and continuous capacity testing require deployment-specific qualification. No scanner result establishes blanket security certification.
 
@@ -174,9 +174,9 @@ Keep the previous release, proxy/service configuration and encrypted database ba
 
 # Page 12 — Roadmap, licensing and qualification
 
-The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. General connectors, autonomous scheduling, administrator MFA, database RLS, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
+The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. General connectors, autonomous scheduling, database RLS, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
 
-The authoritative detailed roadmap is BUILD-PLAN.md, which contains ten phases, five parallel workstreams per phase, deploy/rollback gates and 57 specified acceptance scenarios. A specified scenario is not a passing test.
+The authoritative detailed roadmap is BUILD-PLAN.md, which retains ten phases, five parallel workstreams per phase, deploy/rollback gates and the 57 original acceptance scenarios. Current additional gates and implementation statuses are maintained in that plan. A specified scenario is not a passing test.
 
 Every phase coordinates frontend, backend, agent/integration, infrastructure and quality work. Every phase ships a scoped increment with rollback; exit criteria are verified in the intended environment before that phase is marked complete.
 

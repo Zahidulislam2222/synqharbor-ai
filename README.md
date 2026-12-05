@@ -25,6 +25,18 @@ The bounded execution route supports approved Python profiles and dedicated Git
 repositories. Broader connectors, tenant RLS, administrator MFA and distributed
 execution remain explicit [roadmap gates](docs/roadmap.md).
 
+A general chatbot for help, navigation and troubleshooting is **not implemented**.
+The current AI capabilities are task-bound drafting and coding workflows; workspace
+messages are a separate feature. The [numbered implementation inventory](docs/implementation-status.md)
+distinguishes existing capabilities, partial work and future features, including
+the assistant requirements mapped into the [build plan](BUILD-PLAN.md).
+
+The plan also separates [private project memory from product AI memory](BUILD-PLAN.md#memory-layers-and-private-project-records)
+and details the expanded [system-design](BUILD-PLAN.md#rule-23-system-design-obligations)
+and [database-engineering](BUILD-PLAN.md#rule-23-database-engineering-obligations)
+requirements. Product memory, assistant conversations and their lifecycle controls
+remain future work; private development notes are not application features.
+
 ## Run frontend and backend
 
 Use Node.js 24 LTS, Python 3.12 and PostgreSQL. Copy safe settings from
