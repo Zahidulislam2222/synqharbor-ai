@@ -54,8 +54,33 @@ out of public files and command output.
 
 Codex: use this project's memory/ explicitly; never write project memory to a
 global agent store. Claude: .claude/settings.local.json points auto memory here
-for WSL. Before native Windows Claude use, update that ignored setting to the
-absolute Windows path for this same memory folder and verify it loads.
+using a path for one operating system only. Since 2026-12-05 it holds the native
+Windows path. Before WSL Claude use, switch that ignored setting to the WSL path
+for this same memory folder, and back again for Windows; verify it loads each time.
+A wrong path silently sends memory outside the project.
+
+## Context documents and phase start
+
+Global Rules 25 and 26 apply. One owner per role; link, never copy.
+
+| Role | Owner |
+|---|---|
+| Requirements | PROJECT-DOSSIER.md section 2 |
+| Architecture | PROJECT-DOSSIER.md section 3; docs/architecture.md is its public derivative |
+| Design | src/app/globals.css and src/config/ui.ts hold values; DESIGN.md explains use |
+| Memory | memory/, starting at the current-state note linked first in memory/MEMORY.md |
+| Rules | This file and CLAUDE.md |
+| Tracker | Ignored root TASKS.md; the repository has no issue tracker in use |
+
+- Session start: read this file, the current-state memory note and TASKS.md, then
+  only the BUILD-PLAN.md phase section in work. Verify against source and tests.
+- BUILD-PLAN.md is the public phase plan, not a second requirements or architecture
+  document. Do not grow it; evidence belongs in memory/ and the dossier.
+- Before a phase starts, the owner finishes that phase's owner actions from
+  BUILD-PLAN.md in one sitting; verify each and record it. Never start a phase
+  that will stop for a login, key or decision that could have been found upfront.
+- Update TASKS.md as tasks start, finish or block; a finished task links evidence.
+- Do not swap the recorded stack, structure or visual style without owner agreement.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

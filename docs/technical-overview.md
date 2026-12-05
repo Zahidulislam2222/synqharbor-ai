@@ -10,7 +10,7 @@ Project-specific services, users, storage, private listeners, resource limits an
 
 The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. General connectors, autonomous scheduling, administrator MFA, database RLS, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
 
-The authoritative detailed roadmap is BUILD-PLAN.md, which contains ten phases, five parallel workstreams per phase, deploy/rollback gates and 57 specified acceptance scenarios. A specified scenario is not a passing test.
+The authoritative detailed roadmap is BUILD-PLAN.md, which retains ten phases, five parallel workstreams per phase, deploy/rollback gates and the 57 original acceptance scenarios. Current additional gates and implementation statuses are maintained in that plan. A specified scenario is not a passing test.
 
 Every phase coordinates frontend, backend, agent/integration, infrastructure and quality work. Every phase ships a scoped increment with rollback; exit criteria are verified in the intended environment before that phase is marked complete.
 
@@ -176,7 +176,7 @@ Keep the previous release, proxy/service configuration and encrypted database ba
 
 The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. General connectors, autonomous scheduling, administrator MFA, database RLS, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
 
-The authoritative detailed roadmap is BUILD-PLAN.md, which contains ten phases, five parallel workstreams per phase, deploy/rollback gates and 57 specified acceptance scenarios. A specified scenario is not a passing test.
+The authoritative detailed roadmap is BUILD-PLAN.md, which retains ten phases, five parallel workstreams per phase, deploy/rollback gates and the 57 original acceptance scenarios. Current additional gates and implementation statuses are maintained in that plan. A specified scenario is not a passing test.
 
 Every phase coordinates frontend, backend, agent/integration, infrastructure and quality work. Every phase ships a scoped increment with rollback; exit criteria are verified in the intended environment before that phase is marked complete.
 
