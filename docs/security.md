@@ -22,7 +22,41 @@ The web service has no code execution route. Workers use pinned local model dige
 
 ## Operator requirements
 
-Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available; application administrator MFA remains a roadmap item.
+Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available.
+
+### Two-step sign-in (implemented in source; not yet in the deployed release)
+
+Users can turn on time-based one-time codes (RFC 6238, six digits, 30-second steps)
+from the control interface. Enrollment activates only after a valid code, issues
+`SH_MFA_RECOVERY_CODES` (default ten) single-use recovery codes shown once, and ends the user's other sessions. Confirming
+setup requires the account password, so a borrowed signed-in session cannot bind an
+attacker's authenticator. With it on,
+a correct password creates a short pending session that reaches no protected API until
+a valid code or unused recovery code completes sign-in; the session token then rotates.
+A code is accepted once per step, including under concurrent requests (the account row
+is re-read under its lock). Wrong codes and the setup password check draw on the same
+per-account budget as password sign-in. Failures are counted while the account row is
+locked, so simultaneous guesses cannot pass the cap: after `SH_MFA_MAX_FAILURES`
+consecutive failures authenticator codes are refused until a recovery code succeeds.
+Repeated lockouts mean someone knows the password; the operator responds with
+`reset-mfa` followed by `set-password` (below). "Sign out all sessions" also ends pending sign-ins.
+Turning it off requires a current code or recovery code.
+
+Secrets are encrypted at rest with Fernet under a key derived (HKDF-SHA256, dedicated
+label) from the session secret; recovery codes are stored as SHA-256 hashes. To rotate
+the session secret: update the environment file, run `python -m app.manage
+rewrap-mfa-secrets --old-secret-stdin` (previous secret on a protected pipe) while the
+API is still stopped, then restart the API. Restarting first makes every enrolled user
+fail with `mfa_reenrollment_required` until the rewrap runs. The command is safe to
+re-run and reports any secret it cannot read. `SH_MFA_REQUIRED_FOR_OWNERS` (default off) blocks workspace-owner
+changes until the owner enrolls; turn it on only after every owner has enrolled.
+When both the authenticator and the recovery codes are lost, an operator verifies the
+person out of band and runs `python -m app.manage reset-mfa --email USER_EMAIL`. It
+turns two-step sign-in off, ends every session of that account and disables the
+current password in the same transaction, so a reset cannot hand the account to
+whoever already holds the password. The operator then runs `python -m app.manage
+set-password --email USER_EMAIL` and gives the new password to the verified person out
+of band. `set-password` also ends every session. Neither is self-service.
 
 Application-level authorization is implemented; PostgreSQL tenant RLS is a planned additional defense. Disk/volume encryption, independent penetration testing, supply-chain attestation, automated privacy erasure and continuous capacity testing require deployment-specific qualification. No scanner result establishes blanket security certification.
 

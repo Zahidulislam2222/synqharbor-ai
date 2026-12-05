@@ -6,7 +6,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, Engine, MetaData, create_engine, event, inspect, text
+from sqlalchemy import Connection, Engine, create_engine, event, inspect, text
 from sqlalchemy.pool import StaticPool
 
 from .models import Base
@@ -57,6 +57,45 @@ def migration_config() -> Config:
     return config
 
 
+# What every migration after 0001 adds. A pre-Alembic database is adopted only when
+# it differs from the current models by exactly these additions; extend this list
+# with each new migration's tables and columns.
+LATER_TABLES = frozenset({"repository_grants", "workspace_execution", "knowledge_sources", "mfa_recovery_codes"})
+LATER_COLUMNS = {
+    "users": frozenset({"mfa_secret", "mfa_enabled_at", "mfa_last_step", "mfa_failures"}),
+    "login_sessions": frozenset({"pending_user_id"}),
+}
+
+
+def _later_addition(diff: object) -> bool:
+    if not isinstance(diff, tuple):
+        return False
+    kind = diff[0]
+    if kind == "add_table":
+        return diff[1].name in LATER_TABLES
+    if kind == "add_column":
+        return diff[3].name in LATER_COLUMNS.get(diff[2], frozenset())
+    if kind in {"add_fk", "add_index"}:
+        table = diff[1].table if kind == "add_index" else diff[1].parent
+        columns = {column.name for column in diff[1].columns}
+        return table.name in LATER_TABLES or columns <= LATER_COLUMNS.get(table.name, frozenset())
+    return False
+
+
+def is_legacy_baseline(connection: Connection) -> bool:
+    """True only for the pre-Alembic 0001 schema: current models minus later additions."""
+    inspector = inspect(connection)
+    tables = set(inspector.get_table_names())
+    if tables != set(Base.metadata.tables) - LATER_TABLES:
+        return False
+    # A later column that already exists produces no diff below, so check it directly:
+    # a partly migrated, unstamped schema must never be adopted as 0001.
+    for table, columns in LATER_COLUMNS.items():
+        if columns & {column["name"] for column in inspector.get_columns(table)}:
+            return False
+    return all(_later_addition(diff) for diff in compare_metadata(MigrationContext.configure(connection), Base.metadata))
+
+
 def migrate(engine: Engine) -> None:
     config = migration_config()
     with engine.begin() as connection:
@@ -68,14 +107,7 @@ def migrate(engine: Engine) -> None:
         if tables and "alembic_version" not in tables:
             # Adopt only the verified legacy baseline. Never stamp an arbitrary or
             # partially created schema as migrated; type/index/FK drift also blocks.
-            additions = {"repository_grants", "workspace_execution", "knowledge_sources"}
-            baseline = MetaData()
-            for table in Base.metadata.sorted_tables:
-                if table.name not in additions:
-                    table.to_metadata(baseline)
-            if tables != set(baseline.tables):
-                raise ValueError("Legacy schema drift requires explicit reconciliation before migration")
-            if compare_metadata(MigrationContext.configure(connection), baseline):
+            if not is_legacy_baseline(connection):
                 raise ValueError("Legacy schema drift requires explicit reconciliation before migration")
             command.stamp(config, "0001")
         command.upgrade(config, "head")

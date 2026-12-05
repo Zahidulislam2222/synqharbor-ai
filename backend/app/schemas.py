@@ -23,6 +23,17 @@ class Credentials(Input):
     password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
 
 
+class MfaConfirmation(Input):
+    code: str = Field(min_length=6, max_length=8)
+    # Re-authentication: a borrowed session alone must not be able to bind a new authenticator.
+    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+
+
+class MfaVerification(Input):
+    code: str | None = Field(default=None, min_length=6, max_length=8)
+    recovery_code: str | None = Field(default=None, min_length=12, max_length=20)
+
+
 class Registration(Credentials):
     name: str = Field(min_length=1, max_length=NAME_MAX)
 

@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     session_rate_limit: int = 900
     write_rate_limit: int = 120
     retention_days: int = 30
+    mfa_issuer: str = "SynqHarbor"
+    mfa_window_steps: int = 1
+    mfa_recovery_codes: int = 10
+    mfa_pending_minutes: int = 10
+    mfa_max_failures: int = 10
+    mfa_required_for_owners: bool = False
     allowed_hosts: list[str] = []
     inference_url: str | None = None
     inference_bridge: Path | None = None
@@ -117,9 +123,15 @@ class Settings(BaseSettings):
                      "session_rate_limit", "write_rate_limit", "retention_days", "sqlite_timeout", "inference_timeout",
                      "inference_max_bytes", "inference_tokens", "inference_context", "inference_threads", "run_lease_seconds",
                      "max_run_attempts", "max_builder_iterations", "max_runs", "max_sources", "max_active_runs", "source_context_bytes", "runner_timeout", "runner_memory_bytes",
-                     "runner_output_bytes", "runner_cpu_seconds", "runner_process_limit", "repository_context_bytes", "git_timeout"]:
+                     "runner_output_bytes", "runner_cpu_seconds", "runner_process_limit", "repository_context_bytes", "git_timeout",
+                     "mfa_recovery_codes", "mfa_pending_minutes", "mfa_max_failures"]:
             if int(getattr(self, name)) <= 0:
                 raise ValueError("Limits must be positive")
+        if not 0 <= self.mfa_window_steps <= 2:
+            raise ValueError("MFA window must be between 0 and 2 steps")
+        # The issuer prefixes the authenticator label "issuer:account"; a colon would split it.
+        if not self.mfa_issuer.strip() or ":" in self.mfa_issuer or len(self.mfa_issuer) > 64:
+            raise ValueError("MFA issuer must be 1-64 characters without a colon")
         if self.worker_poll_seconds <= 0 or self.database_max_overflow < 0:
             raise ValueError("Invalid worker/pool configuration")
         return self

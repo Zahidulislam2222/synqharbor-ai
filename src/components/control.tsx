@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } fr
 import Link from "next/link";
 import { control } from "@/config/control";
 import copy from "@/content/control.json";
-import { ApiError, request, type Person, type WorkspaceRecord, type WorkspaceState,
+import { ApiError, endsSession, request, type Person, type SessionResponse, type WorkspaceRecord, type WorkspaceState,
   type RunRecord, type Receipt, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
 import styles from "./control.module.css";
 
@@ -36,6 +36,14 @@ export function Control() {
   const [invitation, setInvitation] = useState("");
   const [artifact, setArtifact] = useState<{ id: string; text: string } | null>(null);
   const [readArtifacts, setReadArtifacts] = useState<string[]>([]);
+  const [mfaPending, setMfaPending] = useState(false);
+  const pendingRef = useRef(false);
+  useEffect(() => { pendingRef.current = mfaPending; }, [mfaPending]);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  // Tagged with the requesting identity: kept across focus re-checks (the user leaves the tab to
+  // use an authenticator or password manager), dropped when a different identity appears.
+  const [mfaSetup, setMfaSetup] = useState<{ owner: string; secret: string; uri: string } | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<{ owner: string; codes: string[] } | null>(null);
   const navigateWorkspace = useCallback((next: string) => {
     generation.current++;
     workspaceScope.current = next;
@@ -50,27 +58,40 @@ export function Control() {
     setWorkspaces([]); setCapabilities(null);
   }, [navigateWorkspace]);
 
+  const forgetMfaSecrets = useCallback(() => { setMfaSetup(null); setRecoveryCodes(null); }, []);
+
+  const adoptSession = useCallback((session: SessionResponse) => {
+    const next = session.user?.id ?? null;
+    identity.current = next; csrf.current = session.csrf;
+    setMfaSetup((setup) => setup && setup.owner === next ? setup : null);
+    setRecoveryCodes((codes) => codes && codes.owner === next ? codes : null);
+    setUser(session.user); setMfaPending(!session.user && session.mfa_required === true);
+  }, []);
+
   const failure = useCallback((reason: unknown) => {
     const code = reason instanceof ApiError ? reason.code : "error";
     setError(code === "unavailable" ? copy.unavailable : copy.errors[code as keyof typeof copy.errors] ?? copy.error);
-    if (reason instanceof ApiError && reason.status === 401) {
-      clearPrivateState(); identity.current = null; setUser(null);
+    // A pending second-factor sign-in is a live session too: a wrong code keeps its screen.
+    if (endsSession(reason, identity.current !== null || pendingRef.current)) {
+      clearPrivateState(); forgetMfaSecrets(); identity.current = null; setUser(null);
+      setMfaPending(false); setRecoveryMode(false);
+    } else if (code === "no_pending_sign_in") {
+      setMfaPending(false); setRecoveryMode(false);
     } else if (code === "not_found") {
       clearPrivateState();
     }
-  }, [clearPrivateState]);
+  }, [clearPrivateState, forgetMfaSecrets]);
 
   const verifySession = useCallback(async (epoch: number) => {
-    const session = await request<{ user: Person | null; csrf: string }>(control.endpoints.session, "");
+    const session = await request<SessionResponse>(control.endpoints.session, "");
     if (epoch !== generation.current) return false;
     if ((session.user?.id ?? null) !== identity.current) {
-      clearPrivateState(); identity.current = session.user?.id ?? null;
-      csrf.current = session.csrf; setUser(session.user);
+      clearPrivateState(); adoptSession(session);
       return false;
     }
     csrf.current = session.csrf;
     return true;
-  }, [clearPrivateState]);
+  }, [clearPrivateState, adoptSession]);
 
   const refresh = useCallback(async () => {
     if (!user || wid !== workspaceScope.current) return;
@@ -108,12 +129,12 @@ export function Control() {
   useEffect(() => {
     let cancelled = false;
     const epoch = generation.current;
-    request<{ user: Person | null; csrf: string }>(control.endpoints.session, "")
-      .then((session) => { if (!cancelled && epoch === generation.current) { identity.current = session.user?.id ?? null; csrf.current = session.csrf; setUser(session.user); } })
+    request<SessionResponse>(control.endpoints.session, "")
+      .then((session) => { if (!cancelled && epoch === generation.current) adoptSession(session); })
       .catch((reason: unknown) => { if (!cancelled && epoch === generation.current) failure(reason); })
       .finally(() => { if (!cancelled && epoch === generation.current) setInitialized(true); });
     return () => { cancelled = true; };
-  }, [failure]);
+  }, [failure, adoptSession]);
 
   useEffect(() => {
     const activate = () => {
@@ -122,17 +143,17 @@ export function Control() {
       // before waiting for the current identity, and fence delayed responses.
       clearPrivateState(); identity.current = null; setUser(null); setInitialized(false);
       const epoch = generation.current;
-      void request<{ user: Person | null; csrf: string }>(control.endpoints.session, "")
+      void request<SessionResponse>(control.endpoints.session, "")
         .then((session) => {
           if (epoch !== generation.current) return;
-          identity.current = session.user?.id ?? null; csrf.current = session.csrf; setUser(session.user);
+          adoptSession(session);
         }).catch((reason: unknown) => { if (epoch === generation.current) failure(reason); })
         .finally(() => { if (epoch === generation.current) setInitialized(true); });
     };
     window.addEventListener("focus", activate);
     document.addEventListener("visibilitychange", activate);
     return () => { window.removeEventListener("focus", activate); document.removeEventListener("visibilitychange", activate); };
-  }, [clearPrivateState, failure]);
+  }, [clearPrivateState, failure, adoptSession]);
 
   useEffect(() => {
     if (!user) return;
@@ -169,9 +190,26 @@ export function Control() {
     await action(async () => {
       const session = await request<{ csrf: string }>(control.endpoints.session, "");
       csrf.current = session.csrf;
-      const result = await request<{ user: Person; csrf: string }>(registration ? control.endpoints.register : control.endpoints.login,
+      const result = await request<SessionResponse>(registration ? control.endpoints.register : control.endpoints.login,
         csrf.current, { email: form.get("email"), password: form.get("password"), ...(registration ? { name: form.get("name") } : {}) });
-      clearPrivateState(); identity.current = result.user.id; csrf.current = result.csrf; setUser(result.user);
+      clearPrivateState(); setRecoveryMode(false); adoptSession(result);
+    });
+  }
+
+  async function verifySecondFactor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get("factor") ?? "");
+    await action(async () => {
+      const result = await request<SessionResponse>(control.endpoints.mfaVerify, csrf.current,
+        recoveryMode ? { recovery_code: value } : { code: value });
+      clearPrivateState(); setRecoveryMode(false); adoptSession(result);
+    });
+  }
+
+  function restartSignIn() {
+    void action(async () => {
+      await request(control.endpoints.logout, csrf.current, {}, "POST");
+      clearPrivateState(); forgetMfaSecrets(); setRecoveryMode(false); setMfaPending(false);
     });
   }
 
@@ -228,7 +266,20 @@ export function Control() {
       <nav aria-label={copy.title}><Link href="/">{copy.website}</Link><Link href="/workspace/">{copy.demo}</Link></nav></header>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     <p role="status" aria-live="polite">{busy ? copy.working : notice}</p>
-    {!initialized ? <p>{copy.loading}</p> : !user ? <section className={styles.panel}>
+    {!initialized ? <p>{copy.loading}</p> : !user && mfaPending ? <section className={styles.panel}>
+      <h2>{copy.mfa.verifyHeading}</h2>
+      <p>{copy.mfa.verifyHelp}</p>
+      <form onSubmit={(event) => { void verifySecondFactor(event); }}>
+        <label>{recoveryMode ? copy.mfa.recoveryCode : copy.mfa.code}
+          <input key={recoveryMode ? "recovery" : "code"} name="factor" required
+            {...(recoveryMode
+              ? { autoComplete: "off", minLength: 12, maxLength: 20, spellCheck: false }
+              : { autoComplete: "one-time-code", inputMode: "numeric" as const, pattern: "[0-9]{6}", minLength: 6, maxLength: 6 })} /></label>
+        <button disabled={busy}>{copy.mfa.verify}</button>
+      </form>
+      <button type="button" onClick={() => setRecoveryMode(!recoveryMode)}>{recoveryMode ? copy.mfa.useCode : copy.mfa.useRecovery}</button>
+      <button type="button" disabled={busy} onClick={restartSignIn}>{copy.mfa.startOver}</button>
+    </section> : !user ? <section className={styles.panel}>
       <h2>{registration ? copy.register : copy.signIn}</h2>
       <form onSubmit={(event) => { void authenticate(event); }}>
         {registration && <label>{copy.name}<input name="name" autoComplete="name" required maxLength={control.limits.name} /></label>}
@@ -241,11 +292,54 @@ export function Control() {
     </section> : <Fragment key={user.id}>
       <div className={styles.row}><p>{user.name} · {user.email}</p><button disabled={busy} onClick={() => { void action(async () => {
         await request(control.endpoints.logout, csrf.current, {}, "POST");
-        clearPrivateState(); identity.current = null; setUser(null);
+        clearPrivateState(); forgetMfaSecrets(); identity.current = null; setUser(null);
       }); }}>{copy.signOut}</button><button disabled={busy} onClick={() => { void action(refresh); }}>{copy.refresh}</button>
         <button disabled={busy} onClick={() => { void action(async () => {
-          await request("/auth/revoke-sessions", csrf.current, {}); clearPrivateState(); identity.current = null; setUser(null);
+          await request("/auth/revoke-sessions", csrf.current, {}); clearPrivateState(); forgetMfaSecrets(); identity.current = null; setUser(null);
         }); }}>{copy.revokeSessions}</button></div>
+      <section className={styles.panel} aria-labelledby="mfa-heading">
+        <h2 id="mfa-heading">{copy.mfa.heading}</h2>
+        {recoveryCodes?.owner === user.id ? <>
+          <h3>{copy.mfa.recoveryHeading}</h3>
+          <p>{copy.mfa.recoveryHelp}</p>
+          <ul aria-label={copy.mfa.recoveryHeading}>{recoveryCodes.codes.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
+          <button type="button" onClick={() => setRecoveryCodes(null)}>{copy.mfa.recoverySaved}</button>
+        </> : user.mfa_enabled ? <>
+          <p>{copy.mfa.on}</p>
+          <form onSubmit={(event) => submitForm(event, async (form) => {
+            const value = String(form.get("factor") ?? "");
+            const result = await request<{ user: Person }>(control.endpoints.mfaDisable, csrf.current,
+              /^[0-9]{6}$/.test(value.trim()) ? { code: value } : { recovery_code: value });
+            setUser(result.user);
+          }, false)}>
+            <label>{copy.mfa.disableHelp}<input name="factor" required autoComplete="one-time-code" minLength={6} maxLength={20} /></label>
+            <button disabled={busy}>{copy.mfa.disable}</button>
+          </form>
+        </> : mfaSetup?.owner === user.id ? <>
+          <p>{copy.mfa.setupHelp}</p>
+          <p>{copy.mfa.setupKey}: <code>{mfaSetup.secret}</code></p>
+          <p><a href={mfaSetup.uri}>{copy.mfa.setupLink}</a></p>
+          <form onSubmit={(event) => submitForm(event, async (form) => {
+            const owner = user.id;
+            const result = await request<{ user: Person; recovery_codes: string[] }>(control.endpoints.mfaConfirm,
+              csrf.current, { code: form.get("code"), password: form.get("password") });
+            setMfaSetup(null); setRecoveryCodes({ owner, codes: result.recovery_codes }); setUser(result.user);
+          }, false)}>
+            <label>{copy.mfa.code}<input name="code" required autoComplete="one-time-code" inputMode="numeric"
+              pattern="[0-9]{6}" minLength={6} maxLength={6} /></label>
+            <label>{copy.mfa.confirmPassword}<input name="password" type="password" required autoComplete="current-password"
+              minLength={control.limits.passwordMin} maxLength={control.limits.passwordMax} /></label>
+            <button disabled={busy}>{copy.mfa.confirm}</button>
+          </form>
+        </> : <>
+          <p>{copy.mfa.off}</p>
+          <button type="button" disabled={busy} onClick={() => { void action(async () => {
+            const owner = user.id;
+            const setup = await request<{ secret: string; uri: string }>(control.endpoints.mfaEnroll, csrf.current, {});
+            setMfaSetup({ owner, ...setup });
+          }); }}>{copy.mfa.enable}</button>
+        </>}
+      </section>
       <section className={styles.grid}>
         <div className={styles.panel}><label>{copy.workspace}<select value={wid} onChange={(event) => {
           navigateWorkspace(event.target.value);

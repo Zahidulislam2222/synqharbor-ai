@@ -7,6 +7,8 @@ export const control = {
     session: "/auth/session", register: "/auth/register", login: "/auth/login",
     logout: "/auth/logout", workspaces: "/workspaces", capabilities: "/capabilities",
     acceptInvitation: "/invitations/accept",
+    mfaVerify: "/auth/mfa/verify", mfaEnroll: "/auth/mfa/enroll",
+    mfaConfirm: "/auth/mfa/confirm", mfaDisable: "/auth/mfa/disable",
   },
 } as const;
 

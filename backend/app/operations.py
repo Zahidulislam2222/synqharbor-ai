@@ -3,7 +3,7 @@ from collections.abc import Callable, Iterator
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from .brain import event
@@ -49,14 +49,18 @@ def recheck_sources(db: Session, workspace_id: str, inputs: dict[str, Any]) -> N
 
 
 def install_operations(app: FastAPI, config: Settings, database: Callable[[], Iterator[Session]],
-                       actor: Callable[..., User], member: Callable[..., Membership],
+                       actor: Callable[..., User], account: Callable[..., User],
+                       member: Callable[..., Membership],
                        audit: Callable[[Session, str, User, str, str], None]) -> None:
     prefix = config.api_prefix
 
     @app.post(prefix + "/auth/revoke-sessions", status_code=204)
-    def revoke_sessions(user: Annotated[User, Depends(actor)],
+    def revoke_sessions(user: Annotated[User, Depends(account)],
                         db: Annotated[Session, Depends(database, scope="function")]) -> None:
-        db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+        # Exempt from the owner enrollment policy, and includes half-finished sign-ins:
+        # someone holding a stolen password must lose their pending session too.
+        db.execute(delete(LoginSession).where(or_(LoginSession.user_id == user.id,
+                                                  LoginSession.pending_user_id == user.id)))
 
     @app.delete(prefix + "/workspaces/{workspace_id}/members/{user_id}", status_code=204)
     def remove_member(workspace_id: str, user_id: str, user: Annotated[User, Depends(actor)],

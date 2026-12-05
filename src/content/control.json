@@ -94,7 +94,15 @@
     "source_context_limit": "The selected source text exceeds the context limit. Use a smaller document.",
     "workspace_queue_limit": "The workspace queue is full. Wait or cancel an existing run.",
     "source_permission_revoked": "A source document was removed. Start a new task with current sources.",
-    "registration_closed": "Accounts are provisioned by the operator. Sign in with your assigned account."
+    "registration_closed": "Accounts are provisioned by the operator. Sign in with your assigned account.",
+    "invalid_code": "That code is not valid or was already used. Wait for a new code and try again.",
+    "no_pending_sign_in": "Your sign-in expired. Enter your email and password again.",
+    "mfa_enrollment_required": "Workspace owners must set up two-step sign-in before making changes.",
+    "mfa_already_enabled": "Two-step sign-in is already on.",
+    "mfa_enrollment_unavailable": "Start two-step setup again to get a new key.",
+    "mfa_not_enabled": "Two-step sign-in is not on.",
+    "mfa_locked": "Too many wrong codes. Sign in with a recovery code, or contact the operator.",
+    "mfa_reenrollment_required": "Your authenticator setup can no longer be read. Use a recovery code to sign in, turn two-step sign-in off with another recovery code, then set it up again. If you have no codes left, contact the operator."
   },
   "repository": "Approved repository scope",
   "noRepository": "No repository selected",
@@ -112,5 +120,29 @@
   "executionEnabled": "Execution is enabled.",
   "stopExecution": "Stop workspace execution",
   "resumeExecution": "Resume workspace execution",
-  "revokeSessions": "Sign out all sessions"
+  "revokeSessions": "Sign out all sessions",
+  "mfa": {
+    "heading": "Two-step sign-in",
+    "verifyHeading": "Enter your sign-in code",
+    "verifyHelp": "Open your authenticator app and enter the six-digit code. If you lost access, use one of your recovery codes instead.",
+    "code": "Six-digit code",
+    "recoveryCode": "Recovery code",
+    "useRecovery": "Use a recovery code instead",
+    "useCode": "Use an authenticator code instead",
+    "verify": "Verify and sign in",
+    "startOver": "Start over",
+    "off": "Two-step sign-in is off. Turn it on to require a code from an authenticator app at every sign-in.",
+    "on": "Two-step sign-in is on.",
+    "enable": "Set up two-step sign-in",
+    "setupHelp": "Add this key to an authenticator app, then enter the code it shows to finish setup. Signing in on other devices ends their sessions.",
+    "setupKey": "Setup key",
+    "setupLink": "Open in authenticator app",
+    "confirm": "Confirm and turn on",
+    "confirmPassword": "Your password, to confirm it is you",
+    "recoveryHeading": "Save your recovery codes",
+    "recoveryHelp": "Each code works once if you lose your authenticator. They will not be shown again. Store them somewhere safe and private.",
+    "recoverySaved": "I have saved these codes",
+    "disable": "Turn off two-step sign-in",
+    "disableHelp": "Enter a current code or a recovery code to turn it off."
+  }
 }

@@ -4,6 +4,18 @@ export class ApiError extends Error {
   constructor(public readonly code: string, public readonly status: number) { super(code); }
 }
 
+// A wrong password or code during a step-up check (two-step setup, turning it
+// off, or the code step of a pending sign-in) is refused with 401 while the
+// session itself stays valid. Every other 401, including codes this client does
+// not know, means the session is gone. `live` is true for a signed-in or pending
+// second-factor session.
+const STEP_UP_FAILURES: ReadonlySet<string> = new Set(["invalid_credentials", "invalid_code"]);
+
+export function endsSession(reason: unknown, live: boolean): boolean {
+  if (!(reason instanceof ApiError) || reason.status !== 401) return false;
+  return !(live && STEP_UP_FAILURES.has(reason.code));
+}
+
 export async function request<T>(path: string, csrf: string, body?: unknown, method?: string): Promise<T> {
   let response: Response;
   try {
@@ -24,7 +36,8 @@ export async function request<T>(path: string, csrf: string, body?: unknown, met
   catch { throw new ApiError("unavailable", 0); }
 }
 
-export interface Person { id: string; name: string; email: string }
+export interface Person { id: string; name: string; email: string; mfa_enabled?: boolean }
+export interface SessionResponse { user: Person | null; csrf: string; mfa_required?: boolean }
 export interface WorkspaceRecord { id: string; name: string; role: string }
 export interface ControlTask {
   id: string; title: string; description: string; criteria: string[]; status: string;

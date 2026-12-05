@@ -2,6 +2,8 @@ fastapi==0.143.2
 sqlalchemy==2.1.4
 psycopg[binary]==3.3.6
 pwdlib[argon2]==0.3.1
+# Authenticated encryption of stored MFA secrets; the standard library has none.
+cryptography==51.0.1
 uvicorn==0.54.0
 pydantic-settings==2.16.0
 email-validator==2.3.0
