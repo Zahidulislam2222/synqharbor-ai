@@ -24,7 +24,7 @@ The web service has no code execution route. Workers use pinned local model dige
 
 Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available.
 
-### Two-step sign-in (implemented in source; not yet in the deployed release)
+### Two-step sign-in (deployed 2026-12-05)
 
 Users can turn on time-based one-time codes (RFC 6238, six digits, 30-second steps)
 from the control interface. Enrollment activates only after a valid code, issues

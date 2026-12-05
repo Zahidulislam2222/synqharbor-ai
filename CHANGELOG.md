@@ -1,5 +1,12 @@
 # Changelog
 
+## Updates deployed 2026-12-05 (version string still 0.3.0)
+
+- Added opt-in TOTP two-step sign-in with single-use recovery codes, lockout after repeated wrong codes, and an optional owner enrollment policy.
+- Added operator commands to replace a password, reset two-step sign-in and re-encrypt stored secrets after a session-secret rotation.
+- Added additive migration 0003; schema releases now take an encrypted backup first and roll back by restoring it.
+- Patched dependency advisories in the frontend toolchain and backend runtime.
+
 ## 0.3.0 — 2026-10-18
 
 - Added the authenticated `/control/` application and versioned FastAPI contract.
