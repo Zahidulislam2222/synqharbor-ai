@@ -24,6 +24,18 @@
   --builder: #dce9ad;
   --reviewer: #ded5eb;
   --danger: #f1a493;
+  /* Authenticated /control/ interface (src/components/control.module.css). */
+  --control-text: #e6ecf1;
+  --control-accent: #9ee8cf;
+  --control-panel: #121e29;
+  --control-panel-line: #384653;
+  --control-field: #0b1520;
+  --control-field-text: #f3f6fa;
+  --control-field-line: #718392;
+  --control-action: #1e3d39;
+  --control-action-text: #ecfff8;
+  --control-error: #492631;
+  --control-error-line: #ffb0b9;
   --duration-fast: 180ms;
   --duration-medium: 300ms;
   --radius: 12px;
