@@ -17,6 +17,7 @@ python scripts/render-overview.py docs/technical-overview.md public/documents/Sy
 | [Architecture](architecture.md) | Frontend, authenticated control plane and protected execution boundaries |
 | [Self-hosting](self-hosting.md) | Installation, public configuration, deployment, validation and rollback |
 | [API contract](api.md) | Authenticated v1 contract, sessions, authorization and bounded resources |
+| [Compatibility policy](compatibility.md) | What may change within v1, the enforced contract snapshot and how a v2 would ship |
 | [Security architecture](security.md) | Identity, permissions, artifacts, isolated execution and verification |
 | [Privacy](privacy.md) | Actual website processing and future responsibilities |
 | [Terms](terms.md), [Acceptable use](acceptable-use.md), [Cookies](cookies.md) | Website/software use and browser behavior |
