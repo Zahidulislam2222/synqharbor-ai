@@ -58,7 +58,7 @@ whoever already holds the password. The operator then runs `python -m app.manage
 set-password --email USER_EMAIL` and gives the new password to the verified person out
 of band. `set-password` also ends every session. Neither is self-service.
 
-Application-level authorization is implemented; PostgreSQL tenant RLS is a planned additional defense. Disk/volume encryption, independent penetration testing, supply-chain attestation, automated privacy erasure and continuous capacity testing require deployment-specific qualification. No scanner result establishes blanket security certification.
+Application-level authorization is implemented. PostgreSQL row-level security (migration 0004) is a second layer under the application's membership checks: the restricted runtime role sees and writes workspace rows only for workspaces the signed-in user belongs to, using a transaction-local user id that is reset on every pooled connection. The worker, operator commands and the invitation lookup run in an explicit system scope. Limits: RLS guards against a missed application filter, not SQL injection or a compromised system-scope process; the users, sessions and recovery-code tables are account-scoped, not tenant-scoped; and policies do not check that cross-references inside one row point to the same workspace. Disk/volume encryption, independent penetration testing, supply-chain attestation, automated privacy erasure and continuous capacity testing require deployment-specific qualification. No scanner result establishes blanket security certification.
 
 ## Vulnerability handling
 

@@ -23,10 +23,18 @@ class Credentials(Input):
     password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
 
 
+class MfaEnrollment(Input):
+    # Re-authentication: a borrowed session alone must neither read a pending key nor start one.
+    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+    # False re-shows the pending unconfirmed key so a reload does not invalidate an app entry.
+    restart: bool = False
+
+
 class MfaConfirmation(Input):
     code: str = Field(min_length=6, max_length=8)
-    # Re-authentication: a borrowed session alone must not be able to bind a new authenticator.
-    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+    # Optional since the password moved to enrollment (only its holder can know the key);
+    # still checked when sent, so clients that predate the move keep working.
+    password: str | None = Field(default=None, min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
 
 
 class MfaVerification(Input):

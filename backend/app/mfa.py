@@ -14,6 +14,7 @@ import secrets
 import struct
 from urllib.parse import quote
 
+import segno
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -62,6 +63,15 @@ def setup_uri(secret: str, issuer: str, account: str) -> str:
     label = quote(issuer + ":" + account, safe="")
     return ("otpauth://totp/" + label + "?secret=" + secret + "&issuer=" + quote(issuer, safe="")
             + "&algorithm=SHA1&digits=" + str(DIGITS) + "&period=" + str(STEP_SECONDS))
+
+
+def qr_modules(uri: str) -> list[str]:
+    """QR code for the setup URI as rows of '1' (dark) and '0' (light), without the quiet zone.
+
+    Returned as data, not markup, so the browser draws it without injecting server HTML.
+    """
+    code = segno.make(uri, error="m", micro=False)
+    return ["".join("1" if cell else "0" for cell in row) for row in code.matrix]
 
 
 class SecretBox:

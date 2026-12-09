@@ -1,5 +1,11 @@
 # Changelog
 
+## Updates 2026-12-09 (version string still 0.3.0)
+
+- Added PostgreSQL row-level security on every workspace table (migration 0004) beneath the application's membership checks.
+- Two-step setup now shows a QR code, keeps the same key when the page reloads, offers an explicit "Make a new key", and no longer clears the account panel when you return to the tab.
+- Added the `segno` QR library (pure Python, BSD-3-Clause).
+
 ## Updates deployed 2026-12-05 (version string still 0.3.0)
 
 - Added opt-in TOTP two-step sign-in with single-use recovery codes, lockout after repeated wrong codes, and an optional owner enrollment policy.

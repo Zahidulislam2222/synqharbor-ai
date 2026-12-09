@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import mfa
-from .database import make_engine
+from .database import make_engine, system_session
 from .models import LoginSession, MfaRecoveryCode, User
 from .repositories import update_repository_grant
 from .schemas import PASSWORD_MAX, PASSWORD_MIN, Registration
@@ -108,7 +108,7 @@ def main() -> None:
     settings = get_settings()
     engine = make_engine(settings)
     try:
-        with Session(engine) as db, db.begin():
+        with system_session(engine) as db, db.begin():
             if args.action == "create-user":
                 password = sys.stdin.readline().rstrip("\r\n") if args.password_stdin else getpass.getpass("Password: ")
                 account = Registration(email=args.email, name=args.name, password=password)

@@ -2,8 +2,8 @@
 
 The current release implements the frontend and bounded authenticated drafting/review
 and Python coding/test/approved-Git workflows. Production evidence is recorded per
-release. General connectors, autonomous scheduling, database
-RLS, customer-data legal readiness and large-scale capacity remain explicit gates.
+release. General connectors, autonomous scheduling,
+customer-data legal readiness and large-scale capacity remain explicit gates.
 See [core workflows](core-engine.md) and [release acceptance](release-checklist.md).
 
 The authoritative detailed roadmap is [BUILD-PLAN.md](../BUILD-PLAN.md), reconciled
@@ -18,7 +18,7 @@ These are requirements, not a count of passing tests.
 | Phase | Implemented portion | Future work before full closure |
 |---|---|---|
 | 1 Foundation | Website, control API/UI, settings, migrations, CI and deployment | Edit-hook failure/coverage and instruction-loading qualification, full threat/supply-chain evidence, planned clouds |
-| 2 Identity | Sessions, passwords, invitations, role/membership checks, revocation and opt-in TOTP two-step sign-in with recovery codes | Owner enrollment policy rollout, self-service account recovery, tenant RLS and broader identity qualification |
+| 2 Identity | Sessions, passwords, invitations, role/membership checks, revocation, opt-in TOTP two-step sign-in with QR setup and recovery codes, and PostgreSQL tenant row-level security | Owner enrollment policy rollout, self-service account recovery and broader identity qualification |
 | 3 Collaboration | Persistent messages/tasks/events, durable worker, fencing/retries/cancellation | Rooms/threads/private conversations, authorized push/replay and full compatibility |
 | 4 Artifacts | Immutable versions, authenticated evidence, separate exact approvals and receipts | General upload/blob quarantine/quotas, richer action policy and isolated rendered views |
 | 5 Execution | Pinned local AI, separate review and protected gVisor Python tests | Remote runner pairing, held-out quality/performance qualification and broader runtimes |

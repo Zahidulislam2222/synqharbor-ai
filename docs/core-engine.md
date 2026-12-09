@@ -25,8 +25,9 @@ recovery file. SQLite remains supported for development. PostgreSQL is exercised
 by the full backend suite and the actual local qualification. Use separate migration and
 runtime roles: runtime connections reject superuser, BYPASSRLS, schema-create and
 table-owning privileges. The migration URL is used only by the explicit migration
-command. PostgreSQL RLS policies and production operational qualification remain
-separate roadmap work; restricted roles do not by themselves provide tenant RLS.
+command. Migration 0004 adds PostgreSQL row-level security on every workspace table for the
+runtime role; the application binds the signed-in user (or an explicit system scope
+for the worker and operator commands) per transaction.
 
 Build the frontend with the configured public origin and set
 `SH_FRONTEND_DIRECTORY` to the resulting static export. From `backend/`:

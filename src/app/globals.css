@@ -36,6 +36,9 @@
   --control-action-text: #ecfff8;
   --control-error: #492631;
   --control-error-line: #ffb0b9;
+  /* Authenticator QR: dark on light regardless of theme, which most scanners need. */
+  --control-qr-dark: #000000;
+  --control-qr-light: #ffffff;
   --duration-fast: 180ms;
   --duration-medium: 300ms;
   --radius: 12px;

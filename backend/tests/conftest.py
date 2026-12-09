@@ -43,6 +43,7 @@ def postgres_parity(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPa
                 quoted = admin.dialect.identifier_preparer.quote(table.name)
                 db.exec_driver_sql("GRANT SELECT, INSERT, UPDATE, DELETE ON " + quoted + " TO " + role)
             db.exec_driver_sql("GRANT SELECT ON alembic_version TO " + role)
+            db.exec_driver_sql("GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO " + role)
 
         def runtime(settings: Settings, **kwargs: Any) -> Any:
             return make_engine(settings.model_copy(update={"database_url": SecretStr(str(runtime_url.render_as_string(hide_password=False)))}), **kwargs)

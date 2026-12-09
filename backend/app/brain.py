@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .agent_contracts import Draft, Patch, Review, load_content
 from .coordination import lock_workspace
+from .database import system_session
 from .models import AgentRun, Artifact, AuditEvent, Membership, RunEvent, Task, now
 from .provider import Provider
 from .provider_errors import AgentFailure
@@ -54,7 +55,7 @@ def recover(db: Session, settings: Settings) -> None:
 
 
 def claim(engine: Engine, settings: Settings) -> Claim | None:
-    with Session(engine, expire_on_commit=False) as db, db.begin():
+    with system_session(engine, expire_on_commit=False) as db, db.begin():
         recover(db, settings)
         candidate = db.scalar(select(AgentRun.id).where(AgentRun.status == "queued")
                               .order_by(AgentRun.created_at, AgentRun.id).limit(1))
@@ -70,7 +71,8 @@ def claim(engine: Engine, settings: Settings) -> Claim | None:
         if changed.scalar_one_or_none() is None:
             return None
         run = db.get(AgentRun, candidate)
-        assert run is not None
+        if run is None:
+            raise RuntimeError("Claimed run is missing")
         event(db, run, "run.claimed")
         return Claim(run.id, fence, run.inputs, run.mode, run.fixture)
 
@@ -80,7 +82,7 @@ class Worker:
         self.engine, self.settings, self.provider = engine, settings, provider
 
     def checkpoint(self, assignment: Claim, action: str) -> None:
-        with Session(self.engine) as db, db.begin():
+        with system_session(self.engine) as db, db.begin():
             run = db.scalar(select(AgentRun).where(AgentRun.id == assignment.id).with_for_update())
             if (not run or run.status != "running" or run.fence != assignment.fence
                     or not run.lease_until or run.lease_until <= now()):
@@ -111,9 +113,10 @@ class Worker:
             repository = assignment.inputs.get("repository", {})
             profile = None
             if "target" in repository:
-                with Session(self.engine) as db:
+                with system_session(self.engine) as db:
                     run = db.get(AgentRun, assignment.id)
-                    assert run is not None
+                    if run is None:
+                        raise RuntimeError("Assigned run is missing")
                     profile = run_profile(db, self.settings, run.workspace_id, repository)
                 data["profile"] = profile.public_specification()
             if assignment.mode == "code":
@@ -208,7 +211,7 @@ class Worker:
             self.fail(assignment, "worker_error", evidence)
 
     def publish(self, assignment: Claim, content: str, evidence: dict[str, Any]) -> None:
-        with Session(self.engine) as db, db.begin():
+        with system_session(self.engine) as db, db.begin():
             task_id = db.scalar(select(AgentRun.task_id).where(AgentRun.id == assignment.id))
             workspace_id = db.scalar(select(AgentRun.workspace_id).where(AgentRun.id == assignment.id))
             if workspace_id is None:
@@ -247,7 +250,7 @@ class Worker:
                               action="run.succeeded", resource_id=run.id))
 
     def fail(self, assignment: Claim, code: str, evidence: dict[str, Any]) -> None:
-        with Session(self.engine) as db, db.begin():
+        with system_session(self.engine) as db, db.begin():
             run = db.scalar(select(AgentRun).where(AgentRun.id == assignment.id).with_for_update())
             if not run or run.status != "running" or run.fence != assignment.fence:
                 return

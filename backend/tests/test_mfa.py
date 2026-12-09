@@ -78,12 +78,11 @@ def login(client: TestClient) -> dict[str, Any]:
 
 
 def enroll(client: TestClient, headers: dict[str, str]) -> tuple[str, list[str]]:
-    started = client.post(PREFIX + "/auth/mfa/enroll", headers=headers)
+    started = client.post(PREFIX + "/auth/mfa/enroll", headers=headers, json={"password": PASSWORD})
     expect(started.status_code == 200, started.text)
     secret = started.json()["secret"]
     expect(started.json()["uri"].startswith("otpauth://totp/"))
-    confirmed = client.post(PREFIX + "/auth/mfa/confirm", headers=headers,
-                            json={"code": mfa.code_at(secret, now()), "password": PASSWORD})
+    confirmed = client.post(PREFIX + "/auth/mfa/confirm", headers=headers, json={"code": mfa.code_at(secret, now())})
     expect(confirmed.status_code == 200, confirmed.text)
     expect(confirmed.json()["user"]["mfa_enabled"] is True)
     return secret, list(confirmed.json()["recovery_codes"])
@@ -105,10 +104,48 @@ def test_totp_matches_rfc6238_reference_vector() -> None:
     expect(mfa.verify(seed, "287082", 59, 0, 1) is None, "same step must count as a replay")
 
 
+def test_setup_reload_keeps_key_until_explicit_restart(clients: Callable[..., Any]) -> None:
+    # Owner defect 2026-12-09: a second setup request (page reload) silently replaced the key,
+    # so the authenticator entry made from the first key could never confirm.
+    with TestClient(clients()) as client:
+        headers = register(client)
+        borrowed = client.post(PREFIX + "/auth/mfa/enroll", headers=headers, json={"password": secrets.token_urlsafe(18)})
+        expect(borrowed.status_code == 401 and borrowed.json()["detail"]["code"] == "invalid_credentials",
+               "a borrowed session must not start setup without the password")
+        first = client.post(PREFIX + "/auth/mfa/enroll", headers=headers, json={"password": PASSWORD}).json()
+        stolen = client.post(PREFIX + "/auth/mfa/enroll", headers=headers, json={"password": secrets.token_urlsafe(18)})
+        expect(stolen.status_code == 401 and "secret" not in stolen.text,
+               "a borrowed session must not read the pending key without the password")
+        expect(client.post(PREFIX + "/auth/mfa/enroll", headers=headers).status_code == 422, "the password is required")
+        again = client.post(PREFIX + "/auth/mfa/enroll", headers=headers, json={"password": PASSWORD}).json()
+        expect(again["secret"] == first["secret"] and again["uri"] == first["uri"], "reload must re-show the same key")
+        rows = first["qr"]
+        expect(len(rows) >= 21 and all(len(row) == len(rows) for row in rows), "QR is a square module grid")
+        expect(set("".join(rows)) <= {"0", "1"} and rows == mfa.qr_modules(first["uri"]), "QR encodes the setup URI")
+        restarted = client.post(PREFIX + "/auth/mfa/enroll", headers=headers,
+                                json={"password": PASSWORD, "restart": True}).json()
+        expect(restarted["secret"] != first["secret"], "explicit restart issues a new key")
+        stale = client.post(PREFIX + "/auth/mfa/confirm", headers=headers,
+                            json={"code": mfa.code_at(first["secret"], now())})
+        # The old and new keys could share a code by chance (about 3 in a million).
+        expect(stale.status_code == 401, "the replaced key no longer confirms")
+        ok = client.post(PREFIX + "/auth/mfa/confirm", headers=headers,
+                         json={"code": mfa.code_at(restarted["secret"], now())})
+        expect(ok.status_code == 200, ok.text)
+        expect(client.post(PREFIX + "/auth/mfa/enroll", headers=headers,
+                           json={"password": PASSWORD, "restart": True}).status_code == 409,
+               "restart cannot replace an enabled factor")
+        disabled = client.post(PREFIX + "/auth/mfa/disable", headers=headers,
+                               json={"code": mfa.code_at(restarted["secret"], now() + mfa.STEP_SECONDS)})
+        expect(disabled.status_code == 200, disabled.text)
+        fresh = client.post(PREFIX + "/auth/mfa/enroll", headers=headers, json={"password": PASSWORD}).json()
+        expect(fresh["secret"] not in (first["secret"], restarted["secret"]), "setup after turning off issues a new key")
+
+
 def test_enrollment_requires_valid_code_and_password(clients: Callable[..., Any]) -> None:
     with TestClient(clients()) as client:
         headers = register(client)
-        secret = client.post(PREFIX + "/auth/mfa/enroll", headers=headers).json()["secret"]
+        secret = client.post(PREFIX + "/auth/mfa/enroll", headers=headers, json={"password": PASSWORD}).json()["secret"]
         current = mfa.code_at(secret, now())
         wrong_code = str((int(current) + 1) % 1_000_000).zfill(6)
         wrong = client.post(PREFIX + "/auth/mfa/confirm", headers=headers, json={"code": wrong_code, "password": PASSWORD})
@@ -117,11 +154,11 @@ def test_enrollment_requires_valid_code_and_password(clients: Callable[..., Any]
         no_password = client.post(PREFIX + "/auth/mfa/confirm", headers=headers,
                                   json={"code": current, "password": secrets.token_urlsafe(18)})
         expect(no_password.status_code == 401 and no_password.json()["detail"]["code"] == "invalid_credentials",
-               "a borrowed session must not bind an authenticator without the password")
+               "a wrong password sent with the code is still refused")
         expect(client.get(PREFIX + "/auth/session").json()["user"]["mfa_enabled"] is False)
         ok = client.post(PREFIX + "/auth/mfa/confirm", headers=headers, json={"code": current, "password": PASSWORD})
         expect(ok.status_code == 200 and len(ok.json()["recovery_codes"]) == 10, ok.text)
-        expect(client.post(PREFIX + "/auth/mfa/enroll", headers=headers).status_code == 409)
+        expect(client.post(PREFIX + "/auth/mfa/enroll", headers=headers, json={"password": PASSWORD}).status_code == 409)
 
 
 def test_password_alone_grants_no_access_until_second_factor(clients: Callable[..., Any]) -> None:
@@ -188,8 +225,9 @@ def test_enabling_revokes_other_sessions(clients: Callable[..., Any]) -> None:
 
 
 def test_wrong_codes_share_the_sign_in_rate_limit(clients: Callable[..., Any]) -> None:
-    # Registration, setup confirmation and the password step use 3 of the 6 attempts.
-    app = clients(auth_rate_limit=6)
+    # Registration, setup start (password check), setup confirmation and the password step
+    # use 4 of the 7 attempts.
+    app = clients(auth_rate_limit=7)
     with TestClient(app) as first, TestClient(app) as second, TestClient(app) as third:
         enroll(first, register(first))
         pending = login(second)

@@ -22,8 +22,9 @@ A self-hostable collaboration and controlled AI delivery platform maintained by
 `/control/` uses saved API records. `/workspace/` is a separate browser-local
 interface whose state resets on reload. Account enrollment is operator-managed.
 The bounded execution route supports approved Python profiles and dedicated Git
-repositories. Broader connectors, tenant RLS, administrator MFA and distributed
-execution remain explicit [roadmap gates](docs/roadmap.md).
+repositories. Opt-in two-step sign-in and PostgreSQL tenant row-level security are in place.
+Broader connectors and distributed execution remain explicit
+[roadmap gates](docs/roadmap.md).
 
 A general chatbot for help, navigation and troubleshooting is **not implemented**.
 The current AI capabilities are task-bound drafting and coding workflows; workspace

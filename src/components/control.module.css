@@ -18,3 +18,6 @@
 .root ul, .root ol { padding-left: 24px; line-height: 1.8; }
 .digest { display: block; overflow-wrap: anywhere; font-size: 0.8rem; margin: 12px 0; }
 .error { background: var(--control-error); border: 1px solid var(--control-error-line); padding: 16px; border-radius: 8px; }
+.qr { display: block; width: min(240px, 100%); height: auto; border-radius: 8px; margin: 12px 0; }
+.qrLight { fill: var(--control-qr-light); }
+.qrDark { fill: var(--control-qr-dark); }

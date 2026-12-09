@@ -1,5 +1,6 @@
 """Database connections and explicit, frozen, additive Alembic migrations."""
 from pathlib import Path
+from typing import Any
 
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -7,6 +8,7 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, Engine, create_engine, event, inspect, text
+from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from .models import Base
@@ -49,6 +51,43 @@ def make_engine(settings: Settings, *, migration: bool = False) -> Engine:
                 cursor.close()
                 connection.rollback()  # type: ignore[attr-defined]
     return engine
+
+
+# Row-level security context (migration 0004). PostgreSQL policies read these
+# transaction-local settings; other dialects ignore them. They guard against a
+# missed application authorization check, not against SQL injection: the runtime
+# role can set them, so parameter binding remains the injection defense.
+TENANT_USER_SETTING = "synq.user_id"
+TENANT_SCOPE_SETTING = "synq.scope"
+SYSTEM_SCOPE = "system"
+
+
+def _apply_tenant(connection: Connection, info: dict[str, Any]) -> None:
+    if connection.dialect.name != "postgresql" or not ({"synq_user", "synq_system"} & info.keys()):
+        return
+    connection.execute(text("SELECT set_config(:user_key, :user, true), set_config(:scope_key, :scope, true)"),
+                       {"user_key": TENANT_USER_SETTING, "user": info.get("synq_user") or "",
+                        "scope_key": TENANT_SCOPE_SETTING,
+                        "scope": SYSTEM_SCOPE if info.get("synq_system") else ""})
+
+
+@event.listens_for(Session, "after_begin")
+def _restore_tenant(session: Session, _transaction: object, connection: Connection) -> None:
+    """Re-apply the bound context at the start of every transaction, including after commits."""
+    _apply_tenant(connection, session.info)
+
+
+def bind_tenant(db: Session, *, user_id: str | None = None, system: bool = False) -> None:
+    """Scope this session's reads and writes to one user's workspaces, or to system work."""
+    db.info["synq_user"], db.info["synq_system"] = user_id, system
+    _apply_tenant(db.connection(), db.info)
+
+
+def system_session(engine: Engine, **kwargs: Any) -> Session:
+    """A session for the worker and operator tools, which act across workspaces."""
+    session = Session(engine, **kwargs)
+    session.info["synq_system"] = True
+    return session
 
 
 def migration_config() -> Config:

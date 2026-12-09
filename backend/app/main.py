@@ -15,7 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import mfa
 from .brain_api import install_brain_routes
-from .database import make_engine, schema_current
+from .database import bind_tenant, make_engine, schema_current
 from .models import (
     Approval,
     Artifact,
@@ -46,6 +46,7 @@ from .schemas import (
     InvitationInput,
     MessageInput,
     MfaConfirmation,
+    MfaEnrollment,
     MfaVerification,
     PreferencesInput,
     Registration,
@@ -133,6 +134,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         user = db.get(User, session.user_id) if session.user_id else None
         if not user:
             reject(401, "authentication_required")
+        # From here the database itself limits tenant rows to this user's workspaces.
+        bind_tenant(db, user_id=user.id)
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             throttle("write:" + user.id, config.write_rate_limit)
         return user
@@ -329,14 +332,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post(prefix + "/auth/mfa/enroll")
     def enroll_second_factor(user: Annotated[User, Depends(account)],
-                             db: Annotated[Session, Depends(database, scope="function")]) -> dict[str, str]:
+                             db: Annotated[Session, Depends(database, scope="function")],
+                             payload: MfaEnrollment) -> dict[str, Any]:
         throttle("mfa-enroll:" + user.id, config.auth_rate_limit)
         locked = lock_user(db, user.id)
         if locked is None or locked.mfa_enabled_at is not None:
             reject(409, "mfa_already_enabled")
-        value = mfa.new_secret()
-        locked.mfa_secret, locked.mfa_last_step = secret_box.seal(value), None
-        return {"secret": value, "uri": mfa.setup_uri(value, config.mfa_issuer, locked.email)}
+        shared_budget(db, locked.id)  # password guesses share the sign-in budget
+        if not password_hash.verify(payload.password, locked.password_hash):
+            reject(401, "invalid_credentials")
+        value: str | None = None
+        if locked.mfa_secret is not None and not payload.restart:
+            # Same signed-in user, unconfirmed key: re-show it instead of silently replacing it.
+            try:
+                value = secret_box.open(locked.mfa_secret)
+            except ValueError:
+                value = None
+        if value is None:
+            value = mfa.new_secret()
+            locked.mfa_secret, locked.mfa_last_step = secret_box.seal(value), None
+        uri = mfa.setup_uri(value, config.mfa_issuer, locked.email)
+        return {"secret": value, "uri": uri, "qr": mfa.qr_modules(uri)}
 
     @app.post(prefix + "/auth/mfa/confirm")
     def confirm_second_factor(payload: MfaConfirmation, request: Request, user: Annotated[User, Depends(account)],
@@ -345,7 +361,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         locked = lock_user(db, user.id)
         if locked is None or locked.mfa_enabled_at is not None or locked.mfa_secret is None:
             reject(409, "mfa_enrollment_unavailable")
-        if not password_hash.verify(payload.password, locked.password_hash):
+        if payload.password is not None and not password_hash.verify(payload.password, locked.password_hash):
             reject(401, "invalid_credentials")
         try:
             secret_value = secret_box.open(locked.mfa_secret)
@@ -397,6 +413,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         db.add(workspace)
         db.flush()
         db.add(Membership(workspace_id=workspace.id, user_id=user.id, role="owner"))
+        # Row security admits workspace rows only once the membership exists, so it is
+        # written before the audit event (the unit of work would not order them).
+        db.flush()
         audit(db, workspace.id, user, "workspace.created", workspace.id)
         return {"id": workspace.id, "name": workspace.name, "role": "owner"}
 
@@ -417,6 +436,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post(prefix + "/invitations/accept")
     def accept_invite(payload: AcceptInvitation, user: Annotated[User, Depends(actor)],
                       db: Annotated[Session, Depends(database, scope="function")]) -> dict[str, str]:
+        # Possession of the single-use token is the authorization to find a workspace
+        # the user does not belong to yet. Only the lookup, the membership check and
+        # the join itself run in system scope; the rest returns to the user's scope.
+        bind_tenant(db, user_id=user.id, system=True)
         invite = db.scalar(select(Invitation).where(Invitation.token_hash == token_hash(payload.token))
                            .with_for_update())
         if not invite or invite.used_at or invite.expires_at <= now():
@@ -425,6 +448,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             reject(409, "already_a_member")
         db.add(Membership(workspace_id=invite.workspace_id, user_id=user.id, role=invite.role))
         invite.used_at = now()
+        db.flush()
+        bind_tenant(db, user_id=user.id)
         audit(db, invite.workspace_id, user, "member.joined", user.id)
         return {"workspace_id": invite.workspace_id}
 

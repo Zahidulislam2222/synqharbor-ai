@@ -6,6 +6,7 @@ import { control } from "@/config/control";
 import copy from "@/content/control.json";
 import { ApiError, endsSession, request, type Person, type SessionResponse, type WorkspaceRecord, type WorkspaceState,
   type RunRecord, type Receipt, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
+import { qrPath } from "@/lib/qr-path";
 import styles from "./control.module.css";
 
 export function Control() {
@@ -42,7 +43,7 @@ export function Control() {
   const [recoveryMode, setRecoveryMode] = useState(false);
   // Tagged with the requesting identity: kept across focus re-checks (the user leaves the tab to
   // use an authenticator or password manager), dropped when a different identity appears.
-  const [mfaSetup, setMfaSetup] = useState<{ owner: string; secret: string; uri: string } | null>(null);
+  const [mfaSetup, setMfaSetup] = useState<{ owner: string; secret: string; uri: string; qr: string[] } | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<{ owner: string; codes: string[] } | null>(null);
   const navigateWorkspace = useCallback((next: string) => {
     generation.current++;
@@ -139,9 +140,14 @@ export function Control() {
   useEffect(() => {
     const activate = () => {
       if (document.visibilityState !== "visible") return;
-      // Shared cookies may have changed in another tab. Hide private state
-      // before waiting for the current identity, and fence delayed responses.
-      clearPrivateState(); identity.current = null; setUser(null); setInitialized(false);
+      // Shared cookies may have changed in another tab. Hide workspace data and fence
+      // delayed responses before waiting for the current identity, but keep the account
+      // panel mounted: unmounting it wiped half-typed setup codes on every return to the
+      // tab (owner defect 2026-12-09). A different identity still drops the setup key.
+      // identity.current and the CSRF token stay as they were: verifySession compares
+      // against the identity, the server rejects a token from another session anyway, and
+      // clearing either made a code submitted during the check fail (review 2026-12-09).
+      navigateWorkspace(""); setWorkspaces([]); setCapabilities(null);
       const epoch = generation.current;
       void request<SessionResponse>(control.endpoints.session, "")
         .then((session) => {
@@ -153,7 +159,7 @@ export function Control() {
     window.addEventListener("focus", activate);
     document.addEventListener("visibilitychange", activate);
     return () => { window.removeEventListener("focus", activate); document.removeEventListener("visibilitychange", activate); };
-  }, [clearPrivateState, failure, adoptSession]);
+  }, [navigateWorkspace, failure, adoptSession]);
 
   useEffect(() => {
     if (!user) return;
@@ -317,27 +323,35 @@ export function Control() {
           </form>
         </> : mfaSetup?.owner === user.id ? <>
           <p>{copy.mfa.setupHelp}</p>
+          <SetupQr modules={mfaSetup.qr} />
+          <p>{copy.mfa.manualHelp}</p>
           <p>{copy.mfa.setupKey}: <code>{mfaSetup.secret}</code></p>
           <p><a href={mfaSetup.uri}>{copy.mfa.setupLink}</a></p>
           <form onSubmit={(event) => submitForm(event, async (form) => {
             const owner = user.id;
             const result = await request<{ user: Person; recovery_codes: string[] }>(control.endpoints.mfaConfirm,
-              csrf.current, { code: form.get("code"), password: form.get("password") });
+              csrf.current, { code: form.get("code") });
             setMfaSetup(null); setRecoveryCodes({ owner, codes: result.recovery_codes }); setUser(result.user);
           }, false)}>
             <label>{copy.mfa.code}<input name="code" required autoComplete="one-time-code" inputMode="numeric"
               pattern="[0-9]{6}" minLength={6} maxLength={6} /></label>
-            <label>{copy.mfa.confirmPassword}<input name="password" type="password" required autoComplete="current-password"
-              minLength={control.limits.passwordMin} maxLength={control.limits.passwordMax} /></label>
             <button disabled={busy}>{copy.mfa.confirm}</button>
           </form>
+          <p>{copy.mfa.restartHelp}</p>
+          <MfaKeyForm busy={busy} label={copy.mfa.restart} onSubmit={(event) => submitForm(event, async (form) => {
+            const owner = user.id;
+            const setup = await request<{ secret: string; uri: string; qr: string[] }>(control.endpoints.mfaEnroll,
+              csrf.current, { password: form.get("password"), restart: true });
+            setMfaSetup({ owner, ...setup });
+          }, false)} />
         </> : <>
           <p>{copy.mfa.off}</p>
-          <button type="button" disabled={busy} onClick={() => { void action(async () => {
+          <MfaKeyForm busy={busy} label={copy.mfa.enable} onSubmit={(event) => submitForm(event, async (form) => {
             const owner = user.id;
-            const setup = await request<{ secret: string; uri: string }>(control.endpoints.mfaEnroll, csrf.current, {});
+            const setup = await request<{ secret: string; uri: string; qr: string[] }>(control.endpoints.mfaEnroll,
+              csrf.current, { password: form.get("password") });
             setMfaSetup({ owner, ...setup });
-          }); }}>{copy.mfa.enable}</button>
+          }, false)} />
         </>}
       </section>
       <section className={styles.grid}>
@@ -470,4 +484,27 @@ export function Control() {
       </>}
     </Fragment>}
   </main>;
+}
+
+/** Password re-check before the server shows or replaces a setup key. */
+function MfaKeyForm({ busy, label, onSubmit }: { busy: boolean; label: string; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
+  return (
+    <form onSubmit={onSubmit}>
+      <label>{copy.mfa.confirmPassword}<input name="password" type="password" required autoComplete="current-password"
+        minLength={control.limits.passwordMin} maxLength={control.limits.passwordMax} /></label>
+      <button disabled={busy}>{label}</button>
+    </form>
+  );
+}
+
+/** Draws the server-computed QR module grid as SVG data; no server markup is injected. */
+function SetupQr({ modules }: { modules: string[] }) {
+  const { size, path } = qrPath(modules);
+  return (
+    <svg className={styles.qr} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={copy.mfa.qrLabel}
+      shapeRendering="crispEdges">
+      <rect width={size} height={size} className={styles.qrLight} />
+      <path d={path} className={styles.qrDark} />
+    </svg>
+  );
 }
