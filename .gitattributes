@@ -1,0 +1,6 @@
+# Linux hosts run these files (bash templates, Python): keep LF everywhere.
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.jpg binary
+*.woff2 binary
