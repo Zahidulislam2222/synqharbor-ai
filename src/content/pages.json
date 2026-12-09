@@ -642,6 +642,63 @@
     "visual": "flow"
   },
   {
+    "slug": "docs/workspace",
+    "label": "Using your workspace",
+    "eyebrow": "GUIDE",
+    "title": "Working in a workspace.",
+    "accent": "",
+    "description": "How tasks, conversations, files, approvals and live updates work for owners, developers and clients signed in to the control page.",
+    "sections": [
+      {
+        "title": "Roles",
+        "body": "Each workspace has an owner, developers and clients. Owners invite people with expiring invitations, remove members and can stop all work in the workspace. Every member can create tasks. Owners and developers start drafting or coding runs. Clients follow progress, take part in conversations, upload files and give the client approval.",
+        "items": []
+      },
+      {
+        "title": "Tasks and acceptance criteria",
+        "body": "A task has a title, a description and up to 20 acceptance criteria. Drafting and Python coding runs are started explicitly and stay bounded; every result is saved as a numbered version with a content hash.",
+        "items": []
+      },
+      {
+        "title": "Approvals and delivery",
+        "body": "Delivery needs two separate decisions on the same version: the client approves the content and a developer approves the release. Changing the task or its version makes earlier approvals stale. Delivery reports can be downloaded from the receipts list.",
+        "items": []
+      },
+      {
+        "title": "Conversations",
+        "body": "The workspace has a general conversation and channels. Owners and developers create channels; every member can read and post in them. Any two members can open a private conversation that only those two can see; it closes if one of them leaves the workspace. Replies go one level deep under a message.",
+        "items": []
+      },
+      {
+        "title": "Mentions",
+        "body": "When you post a message you can notify up to ten people who can see it. Each person sees their own mentions, newest unread first, and can mark them as read.",
+        "items": []
+      },
+      {
+        "title": "Files",
+        "body": "Members can upload private files to a workspace: text, Markdown, CSV, JSON, PDF, PNG and JPEG up to 10 MB each. Files are checked on upload and rejected when the contents do not match the type, contain archives or, for PDFs, scripts or actions. Files always download as attachments and are never shown as a page. Clients can delete their own files; owners and developers can delete any.",
+        "items": []
+      },
+      {
+        "title": "Live updates",
+        "body": "The control page refreshes when something in the workspace changes, usually within a second or two. If the connection drops it reconnects on its own and checks for changes every 30 seconds in the meantime.",
+        "items": []
+      },
+      {
+        "title": "Account security",
+        "body": "You can turn on two-step sign-in with an authenticator app and keep single-use recovery codes. The account panel lists every browser signed in to your account and lets you end any other session.",
+        "items": []
+      },
+      {
+        "title": "Getting help",
+        "body": "The help assistant answers questions about the site and your own workspace from these pages; it cannot take actions for you. For anything it cannot answer, use the contact page.",
+        "items": []
+      }
+    ],
+    "layout": "docs",
+    "visual": "grid"
+  },
+  {
     "slug": "docs/architecture",
     "label": "Architecture",
     "eyebrow": "ENGINEERING DOCUMENTATION",

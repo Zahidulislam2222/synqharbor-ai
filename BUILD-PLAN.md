@@ -683,10 +683,10 @@ COMPAT-01.
 ## Phase 4 Artifacts protected evidence and exact approvals
 
 **Current status:** Verified subset; phase open. Immutable hashes/versions, authenticated
-downloads, distinct human decisions, stale-authority refusal and real receipts exist. Small
-text-source upload is not general file ingestion. General
-blobs/quarantine/extraction/quotas, separate rendered views and broader FILE/APPROVAL policy
-cases remain open.
+downloads, distinct human decisions, stale-authority refusal and real receipts exist.
+Private workspace files (FILE-01/02: validation, quarantine staging, quotas, attachment-only
+downloads, backup and restore-drill coverage) are live since 2026-12-10. Text extraction,
+separate rendered views and broader APPROVAL policy cases remain open.
 
 **Entry checklist and rule closure (added 2026-12-05):**
 - *Owner actions:* none new; confirm the disk quota available for private blobs on the existing host (inventory first, no allocation without it).
