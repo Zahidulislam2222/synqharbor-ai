@@ -89,6 +89,19 @@ class Settings(BaseSettings):
     assistant_context_chars: int = 6000
     assistant_state_items: int = 10
     assistant_visitor_rate_limit: int = 200
+    # Live workspace updates (Server-Sent Events over the transactional outbox).
+    stream_poll_seconds: float = 1.0
+    stream_heartbeat_seconds: float = 15
+    # Short enough that a service stop, which waits for open responses, stays brief.
+    stream_max_seconds: float = 60
+    stream_retry_seconds: float = 3
+    # Rescan window for transactions that committed after a higher outbox id was sent.
+    stream_lookback_seconds: float = 30
+    # Bounds the per-process polling load (one short query per stream per poll interval).
+    stream_max_connections: int = 24
+    stream_user_connections: int = 3
+    stream_batch: int = 100
+    event_retention_seconds: int = 86400
     assistant_tokens: int = 600
     assistant_timeout: int = 90
 
@@ -138,8 +151,13 @@ class Settings(BaseSettings):
                      "runner_output_bytes", "runner_cpu_seconds", "runner_process_limit", "repository_context_bytes", "git_timeout",
                      "mfa_recovery_codes", "mfa_pending_minutes", "mfa_max_failures",
                      "assistant_concurrency", "assistant_rate_limit", "assistant_sections", "assistant_context_chars",
-                     "assistant_state_items", "assistant_visitor_rate_limit", "assistant_tokens", "assistant_timeout"]:
+                     "assistant_state_items", "assistant_visitor_rate_limit", "assistant_tokens", "assistant_timeout",
+                     "stream_max_connections", "stream_user_connections", "stream_batch", "event_retention_seconds"]:
             if int(getattr(self, name)) <= 0:
+                raise ValueError("Limits must be positive")
+        for name in ["stream_poll_seconds", "stream_heartbeat_seconds", "stream_max_seconds", "stream_retry_seconds",
+                     "stream_lookback_seconds"]:
+            if float(getattr(self, name)) <= 0:
                 raise ValueError("Limits must be positive")
         if not 0 <= self.mfa_window_steps <= 2:
             raise ValueError("MFA window must be between 0 and 2 steps")

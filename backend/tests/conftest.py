@@ -44,6 +44,8 @@ def postgres_parity(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPa
                 db.exec_driver_sql("GRANT SELECT, INSERT, UPDATE, DELETE ON " + quoted + " TO " + role)
             db.exec_driver_sql("GRANT SELECT ON alembic_version TO " + role)
             db.exec_driver_sql("GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO " + role)
+            # Mirrors infra/backend/bootstrap_database.py --grant-runtime (outbox ids use a sequence).
+            db.exec_driver_sql("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO " + role)
 
         def runtime(settings: Settings, **kwargs: Any) -> Any:
             return make_engine(settings.model_copy(update={"database_url": SecretStr(str(runtime_url.render_as_string(hide_password=False)))}), **kwargs)

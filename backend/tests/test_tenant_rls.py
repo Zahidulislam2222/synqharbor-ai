@@ -168,3 +168,15 @@ def test_bound_context_survives_commits_and_does_not_leak_to_the_next_session(
         expect(db.scalar(text("SELECT current_setting('synq.user_id', true)")) in (None, ""),
                "the user setting was transaction-local")
     single.dispose()
+
+
+def test_every_workspace_table_has_row_level_security(clients: Callable[..., Any]) -> None:
+    app = clients()
+    if app.state.engine.dialect.name != "postgresql":
+        pytest.skip("row-level security is PostgreSQL-only")
+    with Session(app.state.engine) as db:
+        missing = db.execute(text(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'workspace_id' AND NOT a.attisdropped "
+            "WHERE n.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity")).scalars().all()
+    expect(not missing, "workspace tables without row-level security: " + ", ".join(missing))

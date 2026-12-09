@@ -21,6 +21,8 @@
     "assistant_busy": "The assistant is answering someone else. Please try again in a minute.",
     "assistant_unavailable": "The assistant could not answer just now. Please try again or contact us.",
     "rate_limit": "You have asked many questions in a short time. Please wait a few minutes.",
-    "unavailable": "The assistant could not be reached. Please try again or contact us."
+    "unavailable": "The assistant could not be reached. Please try again or contact us.",
+    "body_limit": "Your question is too long. Please shorten it to 1,000 characters or fewer.",
+    "invalid_input": "Your question could not be sent. Please shorten it and try again."
   }
 }

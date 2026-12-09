@@ -35,3 +35,21 @@ The v1 wire contract limits names to 80 characters, titles to 100, ordinary text
 Mutations use task revisions and action request keys where supported. Reusing keys cannot create duplicate consequential actions. Following a timeout, inspect the recorded run/delivery before retrying. Breaking wire-contract changes require a new API version and migration notes.
 
 Maintained by [Zahidul Islam](https://github.com/Zahidulislam2222). See the [documentation index](README.md) and [delivery roadmap](roadmap.md).
+
+## Live workspace updates
+
+`GET /workspaces/{id}/events` is a Server-Sent Events stream for members of the
+workspace. Each event is `change` with `{"kind": "<resource table>"}` and an `id`
+cursor; it carries no content, so clients refetch through the normal endpoints.
+Reconnect with `Last-Event-ID` (browsers do this automatically) to replay what was
+missed. Other events: `ready` (connected; its id is the current cursor), `reset`
+(the cursor is older than the retained window: refetch everything) and `revoked`
+(membership ended: the stream closes). Streams send heartbeats, close after a
+maximum age and are limited per user and per server process (429 `stream_limit`).
+Events are written by a transactional outbox in the same transaction as the change.
+Delivery is at least once for transactions that commit within the rescan window
+(30 s by default): each poll also asks for recent events the stream has not sent, so a
+transaction that committed after a higher id was sent is still delivered, and a
+reconnect may repeat recent signals. Clients treat every signal as "refetch", so
+repeats are harmless; the page also polls slowly as a safety net. The stream re-checks
+both membership and the login session on every poll.

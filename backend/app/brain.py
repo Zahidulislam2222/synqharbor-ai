@@ -11,6 +11,7 @@ from .agent_contracts import Draft, Patch, Review, load_content
 from .coordination import lock_workspace
 from .database import system_session
 from .models import AgentRun, Artifact, AuditEvent, Membership, RunEvent, Task, now
+from .outbox import emit
 from .provider import Provider
 from .provider_errors import AgentFailure
 from .repositories import canonical_patch, run_profile
@@ -74,6 +75,7 @@ def claim(engine: Engine, settings: Settings) -> Claim | None:
         if run is None:
             raise RuntimeError("Claimed run is missing")
         event(db, run, "run.claimed")
+        emit(db, run.workspace_id, AgentRun.__tablename__)  # the claim was a Core UPDATE
         return Claim(run.id, fence, run.inputs, run.mode, run.fixture)
 
 

@@ -17,6 +17,7 @@ from . import mfa
 from .assistant import install_assistant_routes
 from .brain_api import install_brain_routes
 from .database import bind_tenant, make_engine, schema_current
+from .events import install_event_routes
 from .models import (
     SESSION_CLIENT_MAX,
     Approval,
@@ -649,6 +650,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
 
     install_brain_routes(app, config, database, actor, member, task_record, audit)
     install_operations(app, config, database, actor, account, member, audit)
+    install_event_routes(app, config, engine, database, account, reject)
     install_assistant_routes(app, config, database, session_record, throttle, reject, bind_tenant,
                              provider)
     if config.frontend_directory:

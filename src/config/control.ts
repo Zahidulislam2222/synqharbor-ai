@@ -1,6 +1,10 @@
 export const control = {
   apiPrefix: process.env.NEXT_PUBLIC_API_PREFIX ?? "/api/v1",
   pollMilliseconds: 3000,
+  // While the live update stream is connected, polling only runs as a slow safety net.
+  livePollMilliseconds: 30000,
+  // After the browser gives up on the stream (an error response), try it again this much later.
+  liveReopenMilliseconds: 15000,
   requestTimeoutMilliseconds: 15000,
   limits: { name: 80, title: 100, text: 4000, sourceBytes: 4000, passwordMin: 12, passwordMax: 128 },
   endpoints: {
@@ -9,6 +13,7 @@ export const control = {
     acceptInvitation: "/invitations/accept",
     mfaVerify: "/auth/mfa/verify", mfaEnroll: "/auth/mfa/enroll",
     mfaConfirm: "/auth/mfa/confirm", mfaDisable: "/auth/mfa/disable", sessions: "/auth/sessions",
+    events: "/events",
   },
 } as const;
 

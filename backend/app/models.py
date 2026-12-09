@@ -248,3 +248,14 @@ class ReleaseIntent(Base):
     lease_until: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     receipt: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+
+class WorkspaceEvent(Base):
+    """Transactional outbox: one row per changed workspace resource kind, written in the
+    same transaction as the change. Live streams read it by cursor; it carries no content."""
+    __tablename__ = "workspace_events"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True,
+                                    autoincrement=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now, index=True)

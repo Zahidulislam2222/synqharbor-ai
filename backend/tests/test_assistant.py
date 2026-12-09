@@ -2,6 +2,7 @@
 import json
 import secrets
 import threading
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -35,7 +36,7 @@ class FakeModel:
     def generate(self, model: str, system: str, data: dict[str, Any], schema: type[BaseModel]) -> str:
         self.calls.append(data)
         if self.gate:
-            self.gate.wait(5)
+            self.gate.wait(120)  # released by the test; generous so a loaded machine cannot time it out
         if self.fail:
             raise AgentFailure("inference_unavailable")
         sources = [s["id"] for s in data["public_sources"]][:1]
@@ -45,7 +46,7 @@ class FakeModel:
 
 
 @pytest.fixture
-def make() -> Iterator[Callable[..., tuple[Any, FakeModel]]]:
+def clients() -> Iterator[Callable[..., tuple[Any, FakeModel]]]:
     built: list[Any] = []
 
     def factory(**overrides: Any) -> tuple[Any, FakeModel]:
@@ -89,8 +90,8 @@ def test_knowledge_is_the_public_site_content() -> None:
     expect(retrieve(sections, "the and for", 4, 6000) == [], "stopwords alone retrieve nothing")
 
 
-def test_visitor_answer_cites_only_provided_sources(make: Callable[..., Any]) -> None:
-    app, model = make()
+def test_visitor_answer_cites_only_provided_sources(clients: Callable[..., Any]) -> None:
+    app, model = clients()
     with TestClient(app) as client:
         result = ask(client, "How are passwords stored?")
         expect(result.status_code == 200, result.text)
@@ -101,8 +102,8 @@ def test_visitor_answer_cites_only_provided_sources(make: Callable[..., Any]) ->
         expect("your_account" not in model.calls[0] and model.calls[0]["signed_in"] is False)
 
 
-def test_member_state_is_own_and_membership_checked(make: Callable[..., Any]) -> None:
-    app, model = make()
+def test_member_state_is_own_and_membership_checked(clients: Callable[..., Any]) -> None:
+    app, model = clients()
     with TestClient(app) as owner, TestClient(app) as other:
         register(owner, "owner@example.com")
         register(other, "other@example.com")
@@ -116,12 +117,12 @@ def test_member_state_is_own_and_membership_checked(make: Callable[..., Any]) ->
         expect("selected_workspace" not in state and "recent_tasks" not in state, "another tenant is never read")
 
 
-def test_disabled_unavailable_busy_and_bounds(make: Callable[..., Any]) -> None:
-    app, _ = make(assistant_enabled=False)
+def test_disabled_unavailable_busy_and_bounds(clients: Callable[..., Any]) -> None:
+    app, _ = clients(assistant_enabled=False)
     with TestClient(app) as client:
         expect(client.get(PREFIX + "/assistant").json()["enabled"] is False)
         expect(ask(client, "hello").status_code == 503)
-    app, model = make()
+    app, model = clients()
     with TestClient(app) as client:
         model.fail = True
         result = ask(client, "How are passwords stored?")
@@ -130,40 +131,40 @@ def test_disabled_unavailable_busy_and_bounds(make: Callable[..., Any]) -> None:
         expect(ask(client, "hi", history=[{"role": "user", "content": "a"}] * 7).status_code == 422, "history bound")
         expect(ask(client, "hi", history=[{"role": "system", "content": "a"}]).status_code == 422, "no system turns")
         expect(client.post(PREFIX + "/assistant/ask", json={"message": "hi"}).status_code in (401, 403), "CSRF")
-    app, model = make()
+    app, model = clients()
     model.gate = threading.Event()
     with TestClient(app) as first, TestClient(app) as second:
         headers = csrf(first)
         holder = threading.Thread(target=lambda: first.post(PREFIX + "/assistant/ask", headers=headers,
                                                             json={"message": "passwords"}))
         holder.start()
-        for _ in range(100):
-            if model.calls:
-                break
+        deadline = time.monotonic() + 120
+        while not model.calls and time.monotonic() < deadline:
             threading.Event().wait(0.05)
+        expect(bool(model.calls), "the first question reached the model")
         busy = ask(second, "passwords")
         model.gate.set()
         holder.join()
         expect(busy.status_code == 503 and busy.json()["detail"]["code"] == "assistant_busy", busy.text)
 
 
-def test_rate_limit_per_visitor(make: Callable[..., Any]) -> None:
-    app, _ = make(assistant_rate_limit=2)
+def test_rate_limit_per_visitor(clients: Callable[..., Any]) -> None:
+    app, _ = clients(assistant_rate_limit=2)
     with TestClient(app) as client:
         codes = [ask(client, "passwords").status_code for _ in range(3)]
         expect(codes == [200, 200, 429], str(codes))
 
 
-def test_bad_knowledge_disables_only_the_assistant(make: Callable[..., Any], tmp_path: Path) -> None:
-    app, _ = make(assistant_knowledge=tmp_path / "missing.json")
+def test_bad_knowledge_disables_only_the_assistant(clients: Callable[..., Any], tmp_path: Path) -> None:
+    app, _ = clients(assistant_knowledge=tmp_path / "missing.json")
     with TestClient(app) as client:
         expect(client.get(PREFIX + "/health").status_code == 200, "the API still starts")
         expect(client.get(PREFIX + "/assistant").json()["enabled"] is False)
         expect(ask(client, "passwords").json()["detail"]["code"] == "assistant_disabled")
 
 
-def test_schema_violating_model_output_is_unavailable_not_a_crash(make: Callable[..., Any]) -> None:
-    app, model = make()
+def test_schema_violating_model_output_is_unavailable_not_a_crash(clients: Callable[..., Any]) -> None:
+    app, model = clients()
     model.reply = {"answer": "", "sources": [], "unexpected": True}
     with TestClient(app) as client:
         result = ask(client, "How are passwords stored?")
@@ -172,8 +173,8 @@ def test_schema_violating_model_output_is_unavailable_not_a_crash(make: Callable
         expect(ask(client, "How are passwords stored?").status_code == 200, "the slot was released")
 
 
-def test_shared_budget_caps_rotating_visitors_but_not_members(make: Callable[..., Any]) -> None:
-    app, _ = make(assistant_visitor_rate_limit=2)
+def test_shared_budget_caps_rotating_visitors_but_not_members(clients: Callable[..., Any]) -> None:
+    app, _ = clients(assistant_visitor_rate_limit=2)
     codes = []
     for _ in range(3):
         with TestClient(app) as fresh_visitor:

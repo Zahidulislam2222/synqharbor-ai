@@ -12,10 +12,12 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from .models import Base
+from .outbox import install_outbox
 from .settings import Settings
 
 
 def make_engine(settings: Settings, *, migration: bool = False) -> Engine:
+    install_outbox()  # every process that opens the database emits live-update events
     configured = settings.migration_database_url if migration and settings.migration_database_url else settings.database_url
     url = configured.get_secret_value()
     if url.startswith("sqlite"):
@@ -99,7 +101,8 @@ def migration_config() -> Config:
 # What every migration after 0001 adds. A pre-Alembic database is adopted only when
 # it differs from the current models by exactly these additions; extend this list
 # with each new migration's tables and columns.
-LATER_TABLES = frozenset({"repository_grants", "workspace_execution", "knowledge_sources", "mfa_recovery_codes"})
+LATER_TABLES = frozenset({"repository_grants", "workspace_execution", "knowledge_sources", "mfa_recovery_codes",
+                          "workspace_events"})
 LATER_COLUMNS = {
     "users": frozenset({"mfa_secret", "mfa_enabled_at", "mfa_last_step", "mfa_failures"}),
     "login_sessions": frozenset({"pending_user_id", "created_at", "client"}),

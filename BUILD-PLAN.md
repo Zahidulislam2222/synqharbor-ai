@@ -654,7 +654,8 @@ No email provider is required: an administrator can securely transfer a one-time
 
 **Current status:** Verified subset; phase open. Workspace messages, persisted tasks/events,
 worker leases/fencing, bounded retries/cancellation and restart persistence exist. The UI
-polls. Authorized SSE, rooms/threads/private conversations, cursor retention/backpressure
+receives authorized SSE change signals over a transactional outbox with cursor replay,
+reset and revocation (2026-12-09). Rooms/threads/private conversations, backpressure under load
 and full contract/outbox qualification remain Deferred. Close AUTH-03, EVENT-01 and
 COMPAT-01.
 

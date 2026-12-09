@@ -21,6 +21,7 @@ from .models import (
     Task,
     now,
 )
+from .outbox import emit
 from .process import execute
 from .provider_errors import AgentFailure
 from .security import token_hash
@@ -245,6 +246,7 @@ def process_release(engine: Engine, settings: Settings) -> bool:
                              .returning(ReleaseIntent.id))
         if changed.scalar_one_or_none() is None:
             return False
+        emit(db, intent.workspace_id, ReleaseIntent.__tablename__)  # Core UPDATE above
         delivery = db.get(Delivery, intent.delivery_id)
         run = db.get(AgentRun, intent.run_id)
         artifact = db.get(Artifact, delivery.artifact_id) if delivery else None
@@ -325,8 +327,10 @@ def process_release(engine: Engine, settings: Settings) -> bool:
                                                ReleaseIntent.status == "applying",
                                                ReleaseIntent.lease_until == lease_until)
                    .values(status=status, error_code=error, receipt=proof, lease_until=None)
-                   .returning(ReleaseIntent.id))
-        if result.scalar_one_or_none() is not None:
+                   .returning(ReleaseIntent.workspace_id))
+        settled_workspace = result.scalar_one_or_none()
+        if settled_workspace is not None:
+            emit(db, settled_workspace, ReleaseIntent.__tablename__)  # Core UPDATE above
             if task and status in {"succeeded", "failed"}:
                 task.status = "complete" if status == "succeeded" else "review"
                 task.revision += 1

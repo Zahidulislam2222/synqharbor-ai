@@ -167,20 +167,46 @@ export function Control() {
     return () => { window.removeEventListener("focus", activate); document.removeEventListener("visibilitychange", activate); };
   }, [navigateWorkspace, failure, adoptSession]);
 
+  // Live updates: the stream carries only "something changed" signals; data is refetched
+  // through the normal authorized calls. Polling continues slowly as a safety net.
+  const live = useRef(false);
+  const lastPoll = useRef(0);
   useEffect(() => {
     if (!user) return;
     let active = true;
     let running = false;
-    const poll = async () => {
+    const poll = async (forced = false) => {
       if (!active || running || pending.current) return;
+      if (!forced && live.current && Date.now() - lastPoll.current < control.livePollMilliseconds) return;
       running = true;
+      lastPoll.current = Date.now();
       try { await refresh(); } catch (reason) { if (active) failure(reason); }
       finally { running = false; }
     };
-    void poll();
+    void poll(true);
     const timer = setInterval(() => { void poll(); }, control.pollMilliseconds);
-    return () => { active = false; clearInterval(timer); };
-  }, [refresh, user, failure]);
+    let source: EventSource | null = null;
+    let reopen: ReturnType<typeof setTimeout> | undefined;
+    const open = () => {
+      if (!active || !wid || typeof EventSource === "undefined") return;
+      const stream = new EventSource(control.apiPrefix + control.endpoints.workspaces + "/" + encodeURIComponent(wid)
+        + control.endpoints.events);
+      source = stream;
+      const changed = () => { void poll(true); };
+      stream.addEventListener("ready", () => { live.current = true; });
+      stream.addEventListener("change", changed);
+      stream.addEventListener("reset", () => { live.current = true; changed(); });
+      stream.addEventListener("revoked", () => { live.current = false; stream.close(); navigateWorkspace(""); });
+      stream.onerror = () => {
+        live.current = false;
+        // The browser retries dropped connections itself, but gives up after an error
+        // response (for example 429 or a restart); polling covers the gap until then.
+        if (stream.readyState === EventSource.CLOSED) reopen = setTimeout(open, control.liveReopenMilliseconds);
+      };
+    };
+    open();
+    return () => { active = false; clearInterval(timer); clearTimeout(reopen); live.current = false; source?.close(); };
+  }, [refresh, user, failure, wid, navigateWorkspace]);
 
   async function action(operation: () => Promise<void>) {
     if (pending.current) return;
