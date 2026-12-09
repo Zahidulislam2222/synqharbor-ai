@@ -40,7 +40,7 @@ from .models import (
 )
 from .operations import install_operations
 from .provider import Provider
-from .rooms import DIRECT_AUDIT_PREFIX, install_room_routes
+from .rooms import DIRECT_AUDIT_PREFIX, install_room_routes, record_mentions
 from .schemas import (
     TEXT_MAX,
     AcceptInvitation,
@@ -49,10 +49,10 @@ from .schemas import (
     ContactInput,
     Credentials,
     InvitationInput,
-    MessageInput,
     MfaConfirmation,
     MfaEnrollment,
     MfaVerification,
+    PostInput,
     PreferencesInput,
     Registration,
     TaskChange,
@@ -619,7 +619,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         return {"status": "recorded"}
 
     @app.post(prefix + "/workspaces/{workspace_id}/messages", status_code=201)
-    def post_message(workspace_id: str, payload: MessageInput, user: Annotated[User, Depends(actor)],
+    def post_message(workspace_id: str, payload: PostInput, user: Annotated[User, Depends(actor)],
                      db: Annotated[Session, Depends(database, scope="function")]) -> dict[str, str]:
         member(db, workspace_id, user, {"owner", "developer", "client"})
         # Each conversation has its own cap; rooms count separately (app/rooms.py).
@@ -630,6 +630,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         message = Message(workspace_id=workspace_id, user_id=user.id, text=payload.text)
         db.add(message)
         db.flush()
+        record_mentions(db, workspace_id, message, payload.mentions, None, user, reject)
         audit(db, workspace_id, user, "message.created", message.id)
         return {"id": message.id}
 

@@ -6,7 +6,7 @@ export const control = {
   // After the browser gives up on the stream (an error response), try it again this much later.
   liveReopenMilliseconds: 15000,
   requestTimeoutMilliseconds: 15000,
-  limits: { name: 80, title: 100, text: 4000, sourceBytes: 4000, passwordMin: 12, passwordMax: 128 },
+  limits: { name: 80, title: 100, text: 4000, sourceBytes: 4000, passwordMin: 12, passwordMax: 128, mentions: 10 },
   endpoints: {
     session: "/auth/session", register: "/auth/register", login: "/auth/login",
     logout: "/auth/logout", workspaces: "/workspaces", capabilities: "/capabilities",

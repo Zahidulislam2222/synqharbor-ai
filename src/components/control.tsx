@@ -522,8 +522,13 @@ export function Control() {
         </section>
         <section className={styles.panel}><h2>{copy.messages}</h2>
           {state.messages.map((message) => <p key={message.id}><strong>{message.name}</strong>: {message.text}</p>)}
-          {canCreateTask && <form onSubmit={(event) => submitForm(event, async (form) => { await request(base + "/messages", csrf.current, { text: form.get("message") }); })}>
-            <label>{copy.message}<textarea name="message" required maxLength={control.limits.text} /></label><button disabled={busy}>{copy.send}</button>
+          {canCreateTask && <form onSubmit={(event) => submitForm(event, async (form) => { await request(base + "/messages", csrf.current, { text: form.get("message"), mentions: (() => { const people = form.getAll("mentions").map(String); if (people.length > control.limits.mentions) throw new ApiError("too_many_mentions", 422); return people; })() }); })}>
+            <label>{copy.message}<textarea name="message" required maxLength={control.limits.text} /></label>
+            {state.members.some((person) => person.id !== user.id) && <fieldset><legend>{copy.rooms.mention}</legend>
+              {state.members.filter((person) => person.id !== user.id).map((person) => <label key={person.id}>
+                <input type="checkbox" name="mentions" value={person.id} /> {person.name}</label>)}
+            </fieldset>}
+            <button disabled={busy}>{copy.send}</button>
           </form>}
         </section>
         <Conversations base={base} csrf={currentCsrf} members={state.members} me={user.id}

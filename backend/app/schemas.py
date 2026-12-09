@@ -1,7 +1,7 @@
 """Versioned public input contracts; bounds are defined here once."""
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field
 
 # Stable v1 wire-contract bounds; changing these is an API contract revision.
 NAME_MAX = 80
@@ -146,5 +146,27 @@ class RoomInput(Input):
     with_user: str | None = Field(default=None, min_length=1, max_length=36)
 
 
-class RoomMessageInput(MessageInput):
+MENTIONS_MAX = 10
+MENTIONS_READ_MAX = 100
+
+
+def _unique(value: object) -> object:
+    # Repeated ids count once, so the limit applies to distinct people.
+    return list(dict.fromkeys(value)) if isinstance(value, list) else value
+
+
+class PostInput(MessageInput):
+    """A conversation message; `mentions` are member ids to notify (deduplicated, validated)."""
+    mentions: Annotated[list[Annotated[str, Field(min_length=1, max_length=36)]],
+                        BeforeValidator(_unique)] = Field(default_factory=list, max_length=MENTIONS_MAX)
+
+
+class RoomMessageInput(PostInput):
     parent_id: str | None = Field(default=None, min_length=1, max_length=36)
+
+
+class MentionsRead(Input):
+    """Mark the caller's mentions read: the listed messages, or all when empty."""
+    message_ids: list[Annotated[str, Field(min_length=1, max_length=36)]] = Field(default_factory=list,
+                                                                                max_length=MENTIONS_READ_MAX)
+

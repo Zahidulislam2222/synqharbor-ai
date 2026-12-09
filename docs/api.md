@@ -46,6 +46,13 @@ members; asking again returns the same conversation. `GET/POST .../rooms/{room}/
 reads and writes messages; `?thread={message}` lists replies, and `parent_id` posts one.
 Replies go one level deep and stay in their parent's room (otherwise 422).
 
+Any message may name up to ten `mentions` (member ids). Each must be able to see the
+message: a current member other than the author, and in a private conversation only the
+other participant; otherwise the whole message is rejected with 422.
+`GET /workspaces/{id}/mentions` lists the caller's own mentions, unread first, with a
+short excerpt. `POST .../mentions/read` marks the listed ones read, or all of them when
+`message_ids` is empty. A removed member's mentions are deleted.
+
 A direct conversation is visible only to its two participants. Everyone else gets 404,
 the same as for a missing room. Its messages never appear in the workspace overview or
 its activity list, and the live update stream carries only the changed resource kind.

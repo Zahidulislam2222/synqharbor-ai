@@ -3,10 +3,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { control } from "@/config/control";
 import copy from "@/content/control.json";
-import { request } from "@/lib/control-api";
+import { ApiError, request } from "@/lib/control-api";
 import styles from "./control.module.css";
 
-interface Room { id: string; kind: "channel" | "direct"; name: string; open: boolean }
+interface Room { id: string; kind: "channel" | "direct"; name: string; open: boolean; member_id?: string | null }
+interface MentionItem {
+  message_id: string; room_id: string | null; room_kind: string | null; room_name: string | null;
+  parent_id: string | null; author: string; excerpt: string; read: boolean;
+}
 interface RoomMessage { id: string; name: string; text: string; created_at: number; replies: number }
 interface Props {
   base: string;
@@ -29,6 +33,8 @@ export function Conversations({ base, csrf, members, me, role, busy, run, versio
   const [messages, setMessages] = useState<RoomMessage[]>([]);
   // Bumped after creating a room so the list reloads before the next workspace refresh.
   const [created, setCreated] = useState(0);
+  const [mentions, setMentions] = useState<MentionItem[]>([]);
+  const [marked, setMarked] = useState(0);
   const canCreateChannel = role === "owner" || role === "developer";
 
   useEffect(() => {
@@ -36,6 +42,13 @@ export function Conversations({ base, csrf, members, me, role, busy, run, versio
     request<Room[]>(base + "/rooms", csrf()).then((list) => { if (current) setRooms(list); }).catch(() => undefined);
     return () => { current = false; };
   }, [base, csrf, version, created]);
+
+  useEffect(() => {
+    let current = true;
+    request<MentionItem[]>(base + "/mentions", csrf()).then((list) => { if (current) setMentions(list); })
+      .catch(() => undefined);
+    return () => { current = false; };
+  }, [base, csrf, version, marked]);
 
   useEffect(() => {
     if (!room) return;
@@ -59,10 +72,34 @@ export function Conversations({ base, csrf, members, me, role, busy, run, versio
 
   const selected = rooms.find((item) => item.id === room);
   const others = members.filter((person) => person.id !== me);
+  // Who may be mentioned: everyone else for channels; only the other person in a private conversation.
+  const mentionable = selected?.kind === "direct" ? others.filter((person) => person.id === selected.member_id) : others;
+  const unread = mentions.filter((item) => !item.read);
+  const mentioned = (form: FormData) => {
+    const people = form.getAll("mentions").map(String);
+    if (people.length > control.limits.mentions) throw new ApiError("too_many_mentions", 422);
+    return people;
+  };
 
   return (
     <section className={styles.panel} aria-labelledby="rooms-heading">
       <h2 id="rooms-heading">{text.heading}</h2>
+      <h3>{text.mentionsHeading.replace("{count}", String(unread.length))}</h3>
+      {!mentions.length && <p>{text.noMentions}</p>}
+      <ul aria-label={text.mentionsList}>
+        {mentions.map((item) => <li key={item.message_id}>
+          {!item.read && <strong>{text.unread} </strong>}{(item.author || text.formerMember) + ": " + item.excerpt}
+          {item.room_id && <> <button type="button" onClick={() => {
+            choose(item.room_id ?? "");
+            // A reply opens its thread; the thread's first message loads with it.
+            if (item.parent_id) setThread({ id: item.parent_id, name: "", text: "", created_at: 0, replies: 0 });
+          }}>
+            {text.openConversation}</button></>}
+        </li>)}
+      </ul>
+      {unread.length > 0 && <button type="button" disabled={busy} onClick={() => { void run(async () => {
+        await request(base + "/mentions/read", csrf(), { message_ids: [] }); setMarked((value) => value + 1);
+      }); }}>{text.markRead}</button>}
       <label>{text.choose}
         <select value={room} onChange={(event) => choose(event.target.value)}>
           <option value="">{text.none}</option>
@@ -72,8 +109,8 @@ export function Conversations({ base, csrf, members, me, role, busy, run, versio
       </label>
       {selected?.kind === "direct" && <p>{selected.open ? text.privateNote : text.closedNote}</p>}
       {selected && <>
-        {thread && <p><button type="button" onClick={() => { setMessages([]); setThread(null); }}>{text.back}</button>{" "}
-          <strong>{thread.name || text.formerMember}</strong>: {thread.text}</p>}
+        {thread && <p><button type="button" onClick={() => { setMessages([]); setThread(null); }}>{text.back}</button>
+          {thread.text && <>{" "}<strong>{thread.name || text.formerMember}</strong>: {thread.text}</>}</p>}
         <p role="status" className="sr-only">{text.count.replace("{count}", String(messages.length))}</p>
         <ul aria-label={thread ? text.replies : text.messages}>
           {messages.map((item) => <li key={item.id}><strong>{item.name || text.formerMember}</strong>: {item.text}
@@ -85,10 +122,14 @@ export function Conversations({ base, csrf, members, me, role, busy, run, versio
         </ul>
         {selected.open && <form onSubmit={(event) => submit(event, async (form) => {
           await request(base + "/rooms/" + encodeURIComponent(room) + "/messages", csrf(),
-            { text: form.get("text"), ...(thread ? { parent_id: thread.id } : {}) });
+            { text: form.get("text"), mentions: mentioned(form), ...(thread ? { parent_id: thread.id } : {}) });
         })}>
           <label>{thread ? text.replyLabel : text.messageLabel}
             <textarea name="text" required maxLength={control.limits.text} /></label>
+          {mentionable.length > 0 && <fieldset><legend>{text.mention}</legend>
+            {mentionable.map((person) => <label key={person.id}>
+              <input type="checkbox" name="mentions" value={person.id} /> {person.name}</label>)}
+          </fieldset>}
           <button disabled={busy}>{text.send}</button>
         </form>}
       </>}

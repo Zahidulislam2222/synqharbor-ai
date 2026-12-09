@@ -23,12 +23,13 @@ from collections.abc import Callable, Iterable, Iterator
 from typing import Annotated, Any, NoReturn
 
 from fastapi import Depends, FastAPI
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from .coordination import lock_workspace
-from .models import Membership, Message, Room, RoomMember, User
-from .schemas import RoomInput, RoomMessageInput
+from .models import Membership, Mention, Message, Room, RoomMember, User
+from .outbox import emit
+from .schemas import MentionsRead, RoomInput, RoomMessageInput
 from .settings import Settings
 
 DIRECT_AUDIT_PREFIX = "direct."
@@ -44,10 +45,29 @@ def visible_room(db: Session, workspace_id: str, room_id: str, user: User,
     return room
 
 
+def record_mentions(db: Session, workspace_id: str, message: Message, mentioned: list[str], room: Room | None,
+                    author: User, reject: Callable[[int, str], NoReturn]) -> None:
+    """Store mentions of members who can see `message`; anyone else is invalid input.
+    In a private conversation only the other participant can be mentioned. Takes the
+    workspace lock first, so the membership check cannot interleave with a removal
+    (which deletes that member's mentions under the same lock)."""
+    if not mentioned:
+        return
+    lock_workspace(db, workspace_id)
+    for person in sorted(set(mentioned)):
+        if person == author.id or db.get(Membership, (workspace_id, person)) is None:
+            reject(422, "invalid_input")
+        if room is not None and room.kind == "direct" and db.get(RoomMember, (room.id, person)) is None:
+            reject(422, "invalid_input")
+        db.add(Mention(message_id=message.id, user_id=person, workspace_id=workspace_id))
+
+
 def close_direct_rooms(db: Session, workspace_id: str, user_id: str) -> None:
-    """Called when a member is removed: they leave every private conversation, and each
-    one is closed (no new messages; a later conversation with the same person starts
-    fresh, so a returning member never sees what was said while they were away)."""
+    """Called when a member is removed: their mentions here are deleted, they leave every
+    private conversation, and each one is closed (no new messages; a later conversation
+    with the same person starts fresh, so a returning member never sees what was said
+    while they were away)."""
+    db.execute(delete(Mention).where(Mention.workspace_id == workspace_id, Mention.user_id == user_id))
     for participant in list(db.scalars(select(RoomMember).where(RoomMember.workspace_id == workspace_id,
                                                                  RoomMember.user_id == user_id))):
         room = db.get(Room, participant.room_id)
@@ -88,7 +108,8 @@ def install_room_routes(app: FastAPI, config: Settings, database: Callable[[], I
                                         for r in channels]
         for room in direct:
             other = others.get(room.id, "")
-            result.append({"id": room.id, "kind": "direct", "name": people.get(other, ""), "open": bool(other)})
+            result.append({"id": room.id, "kind": "direct", "name": people.get(other, ""), "open": bool(other),
+                           "member_id": other or None})
         return result
 
     @app.post(prefix, status_code=201)
@@ -166,6 +187,46 @@ def install_room_routes(app: FastAPI, config: Settings, database: Callable[[], I
                           parent_id=payload.parent_id)
         db.add(message)
         db.flush()
+        record_mentions(db, workspace_id, message, payload.mentions, room, user, reject)
         action = (DIRECT_AUDIT_PREFIX if room.kind == "direct" else "") + "message.created"
         audit(db, workspace_id, user, action, message.id)
         return {"id": message.id}
+
+    mentions_path = config.api_prefix + "/workspaces/{workspace_id}/mentions"
+
+    @app.get(mentions_path)
+    def list_mentions(workspace_id: str, user: Annotated[User, Depends(actor)],
+                      db: Annotated[Session, Depends(database, scope="function")]) -> list[dict[str, Any]]:
+        member(db, workspace_id, user)
+        rows = db.execute(select(Mention, Message).join(Message, Message.id == Mention.message_id)
+                          .where(Mention.workspace_id == workspace_id, Mention.user_id == user.id)
+                          .order_by(Mention.read, Mention.created_at.desc())
+                          .limit(config.list_limit)).all()
+        rooms = {r.id: r for r in db.scalars(select(Room).where(
+            Room.id.in_({m.room_id for _, m in rows if m.room_id})))} if rows else {}
+        people = names(db, [m.user_id for _, m in rows])
+        result: list[dict[str, Any]] = []
+        for mention, message in rows:
+            room = rooms.get(message.room_id or "")
+            if room is not None and room.kind == "direct" and db.get(RoomMember, (room.id, user.id)) is None:
+                continue  # the conversation closed; its messages are no longer the reader's to see
+            result.append({"message_id": message.id, "room_id": message.room_id, "parent_id": message.parent_id,
+                           "room_kind": room.kind if room else None, "room_name": room.name if room else None,
+                           "author": people.get(message.user_id, ""), "created_at": message.created_at,
+                           "excerpt": message.text[:config.mention_excerpt_chars], "read": mention.read})
+        return result
+
+    @app.post(mentions_path + "/read")
+    def read_mentions(workspace_id: str, payload: MentionsRead, user: Annotated[User, Depends(actor)],
+                      db: Annotated[Session, Depends(database, scope="function")]) -> dict[str, int]:
+        member(db, workspace_id, user)
+        query = update(Mention).where(Mention.workspace_id == workspace_id, Mention.user_id == user.id,
+                                      Mention.read.is_(False))
+        if payload.message_ids:
+            query = query.where(Mention.message_id.in_(payload.message_ids))
+        changed = db.execute(query.values(read=True).execution_options(synchronize_session=False))
+        marked = int(getattr(changed, "rowcount", 0) or 0)
+        if marked:
+            emit(db, workspace_id, Mention.__tablename__)  # other tabs refresh their unread count
+        return {"marked": marked}
+

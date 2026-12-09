@@ -103,7 +103,8 @@
     "mfa_not_enabled": "Two-step sign-in is not on.",
     "mfa_locked": "Too many wrong codes. Sign in with a recovery code, or contact the operator.",
     "mfa_reenrollment_required": "Your authenticator setup can no longer be read. Use a recovery code to sign in, turn two-step sign-in off with another recovery code, then set it up again. If you have no codes left, contact the operator.",
-    "use_sign_out": "Use Sign out to end the session you are using now."
+    "use_sign_out": "Use Sign out to end the session you are using now.",
+    "too_many_mentions": "Choose at most 10 people to notify."
   },
   "repository": "Approved repository scope",
   "noRepository": "No repository selected",
@@ -182,6 +183,13 @@
     "formerMember": "Former member",
     "closedNote": "This conversation is closed because the other person left the workspace.",
     "replyTo": "to {name}'s message",
-    "count": "{count} messages shown"
+    "count": "{count} messages shown",
+    "mention": "Notify",
+    "mentionsHeading": "Mentions ({count} unread)",
+    "noMentions": "Nobody has mentioned you yet.",
+    "mentionsList": "Messages that mention you",
+    "unread": "New:",
+    "openConversation": "Open conversation",
+    "markRead": "Mark all as read"
   }
 }
