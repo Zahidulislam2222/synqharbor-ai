@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     list_limit: int = 100
     max_tasks: int = 1000
     max_messages: int = 1000
+    max_rooms: int = 50
     rate_window_seconds: int = 600
     auth_rate_limit: int = 30
     contact_rate_limit: int = 5
@@ -142,7 +143,7 @@ class Settings(BaseSettings):
                 raise ValueError("Only explicit loopback Ollama endpoints are supported")
         if self.run_lease_seconds <= 2 * self.inference_timeout + self.runner_timeout + 3 * self.runner_cleanup_timeout:
             raise ValueError("Run lease must exceed the bounded builder/reviewer execution")
-        for name in ["session_hours", "invite_hours", "list_limit", "max_tasks", "max_messages",
+        for name in ["session_hours", "invite_hours", "list_limit", "max_tasks", "max_messages", "max_rooms",
                      "max_body_bytes", "database_pool_size", "database_pool_timeout", "runner_cleanup_timeout",
                      "rate_window_seconds", "auth_rate_limit", "contact_rate_limit",
                      "session_rate_limit", "write_rate_limit", "retention_days", "sqlite_timeout", "inference_timeout",

@@ -160,5 +160,28 @@
     "startedUnknown": "started before session details were recorded",
     "current": "this session",
     "end": "End session"
+  },
+  "rooms": {
+    "heading": "Conversations",
+    "choose": "Conversation",
+    "none": "Choose a conversation",
+    "directPrefix": "Private: ",
+    "privateNote": "Only the two of you can see this conversation.",
+    "messages": "Messages",
+    "replies": "Replies",
+    "reply": "Reply",
+    "openThread": "Replies ({count})",
+    "back": "Back to conversation",
+    "messageLabel": "Message",
+    "replyLabel": "Reply",
+    "send": "Send",
+    "newChannel": "New channel name",
+    "create": "Create channel",
+    "direct": "Private conversation with",
+    "start": "Start conversation",
+    "formerMember": "Former member",
+    "closedNote": "This conversation is closed because the other person left the workspace.",
+    "replyTo": "to {name}'s message",
+    "count": "{count} messages shown"
   }
 }

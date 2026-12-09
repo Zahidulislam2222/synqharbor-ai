@@ -273,21 +273,27 @@ def test_signed_out_session_and_odd_cursor(clients: Callable[..., Any]) -> None:
 
 
 def test_many_recent_sent_events_do_not_hide_new_ones(clients: Callable[..., Any]) -> None:
-    app = clients(stream_batch=3, stream_max_seconds=2.0)
+    # Regression: recent events at or below the cursor once filled every batch, so a new
+    # event above the cursor never came back. Resuming at the newest id puts the whole
+    # burst in the rescan window; with a batch of 3 the old single query stalled on the
+    # first three forever.
+    app = clients(stream_batch=3, stream_max_seconds=4.0, stream_poll_seconds=0.2)
     with TestClient(app) as client:
         register(client, "owner@example.com")
         wid = workspace(client)
         for index in range(6):
             add_task(client, wid, "Burst " + str(index))
+        with system_session(app.state.engine) as db:
+            newest = max(db.scalars(select(WorkspaceEvent.id).where(WorkspaceEvent.workspace_id == wid)))
 
         def later() -> None:
-            time.sleep(0.6)
+            time.sleep(1.0)
             with system_session(app.state.engine) as db:
                 db.add(WorkspaceEvent(workspace_id=wid, kind="messages"))
                 db.commit()
 
         threading.Thread(target=later).start()
         with client.stream("GET", PREFIX + "/workspaces/" + wid + "/events",
-                           headers={"Last-Event-ID": "0"}) as response:
+                           headers={"Last-Event-ID": str(newest)}) as response:
             kinds = [line for line in response.iter_lines() if line.startswith("data: ")]
         expect('data: {"kind":"messages"}' in kinds, "a new event arrives after a burst: " + str(kinds))

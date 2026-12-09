@@ -123,6 +123,28 @@ class Approval(Base):
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
 
 
+class Room(Base):
+    """A channel every member can read, or a direct conversation between two members."""
+    __tablename__ = "rooms"
+    __table_args__ = (UniqueConstraint("workspace_id", "direct_key"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identity)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # "channel" or "direct"
+    name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # Sorted participant ids for direct rooms, so one pair has one conversation.
+    direct_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+
+
+class RoomMember(Base):
+    """Participants of a direct room (channels need no rows: every member may read them)."""
+    __tablename__ = "room_members"
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+
+
 class Message(Base):
     __tablename__ = "messages"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identity)
@@ -130,6 +152,11 @@ class Message(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+    # Null room: the workspace's general conversation (the original message list).
+    room_id: Mapped[str | None] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=True,
+                                                index=True)
+    # One level of threading: a reply's parent is a top-level message in the same room.
+    parent_id: Mapped[str | None] = mapped_column(ForeignKey("messages.id"), nullable=True, index=True)
 
 
 class AuditEvent(Base):

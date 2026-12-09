@@ -19,6 +19,7 @@ from .models import (
     now,
 )
 from .provider_errors import AgentFailure
+from .rooms import close_direct_rooms
 from .schemas import ExecutionInput, SourceInput
 from .security import token_hash
 from .settings import Settings
@@ -73,6 +74,7 @@ def install_operations(app: FastAPI, config: Settings, database: Callable[[], It
         if record.role == "owner":
             raise HTTPException(409, detail={"code": "owner_cannot_be_removed"})
         db.delete(record)
+        close_direct_rooms(db, workspace_id, user_id)
         audit(db, workspace_id, user, "member.revoked", user_id)
 
     @app.get(prefix + "/workspaces/{workspace_id}/execution")

@@ -19,6 +19,7 @@ Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin
 | `/workspaces`, `/workspaces/{id}/state` | Membership-filtered spaces and saved collaboration state |
 | `/invitations/accept`, workspace invitations/members | Expiring role invitations and member revocation |
 | Workspace tasks/messages/preferences | Validated collaboration, task revisions and per-account preferences |
+| Workspace rooms and room messages | Channels for every member, private two-person conversations and one level of replies |
 | Workspace sources/repositories/execution | Scoped knowledge, operator-granted repository visibility and stop state |
 | Task runs, workspace runs | Explicit draft/code submission, bounded durable processing and cancellation |
 | Task artifacts and approvals | Immutable version/hash review and distinct actor decisions |
@@ -35,6 +36,19 @@ The v1 wire contract limits names to 80 characters, titles to 100, ordinary text
 Mutations use task revisions and action request keys where supported. Reusing keys cannot create duplicate consequential actions. Following a timeout, inspect the recorded run/delivery before retrying. Breaking wire-contract changes require a new API version and migration notes.
 
 Maintained by [Zahidul Islam](https://github.com/Zahidulislam2222). See the [documentation index](README.md) and [delivery roadmap](roadmap.md).
+
+## Rooms and threads
+
+`GET/POST /workspaces/{id}/rooms` lists and creates conversations. A channel
+(`kind: "channel"`, `name`) is created by an owner or developer and readable by every
+member. A direct conversation (`kind: "direct"`, `with_user`) joins exactly two current
+members; asking again returns the same conversation. `GET/POST .../rooms/{room}/messages`
+reads and writes messages; `?thread={message}` lists replies, and `parent_id` posts one.
+Replies go one level deep and stay in their parent's room (otherwise 422).
+
+A direct conversation is visible only to its two participants. Everyone else gets 404,
+the same as for a missing room. Its messages never appear in the workspace overview or
+its activity list, and the live update stream carries only the changed resource kind.
 
 ## Live workspace updates
 

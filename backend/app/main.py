@@ -40,6 +40,7 @@ from .models import (
 )
 from .operations import install_operations
 from .provider import Provider
+from .rooms import DIRECT_AUDIT_PREFIX, install_room_routes
 from .schemas import (
     TEXT_MAX,
     AcceptInvitation,
@@ -515,9 +516,13 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
                               "artifact_id": artifact.id if artifact else None,
                               "clientApproved": any(a.kind == "client" for a in decisions),
                               "developerApproved": any(a.kind == "developer" for a in decisions)})
-        messages = list(db.scalars(select(Message).where(Message.workspace_id == workspace_id)
+        # The overview shows the general conversation only; rooms have their own endpoints and
+        # direct conversations must never appear here, not even as activity.
+        messages = list(db.scalars(select(Message).where(Message.workspace_id == workspace_id,
+                                                         Message.room_id.is_(None))
                                   .order_by(Message.created_at.desc()).limit(config.list_limit)))
-        events = list(db.scalars(select(AuditEvent).where(AuditEvent.workspace_id == workspace_id)
+        events = list(db.scalars(select(AuditEvent).where(AuditEvent.workspace_id == workspace_id,
+                                                          AuditEvent.action.not_like(DIRECT_AUDIT_PREFIX + "%"))
                                 .order_by(AuditEvent.created_at.desc()).limit(config.list_limit)))
         preferences = db.get(Preferences, user.id)
         return {"workspace": {"id": workspace.id, "name": workspace.name, "role": membership.role},
@@ -617,7 +622,9 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     def post_message(workspace_id: str, payload: MessageInput, user: Annotated[User, Depends(actor)],
                      db: Annotated[Session, Depends(database, scope="function")]) -> dict[str, str]:
         member(db, workspace_id, user, {"owner", "developer", "client"})
-        count = db.scalar(select(func.count()).select_from(Message).where(Message.workspace_id == workspace_id))
+        # Each conversation has its own cap; rooms count separately (app/rooms.py).
+        count = db.scalar(select(func.count()).select_from(Message).where(Message.workspace_id == workspace_id,
+                                                                          Message.room_id.is_(None)))
         if count and count >= config.max_messages:
             reject(409, "collection_limit")
         message = Message(workspace_id=workspace_id, user_id=user.id, text=payload.text)
@@ -651,6 +658,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     install_brain_routes(app, config, database, actor, member, task_record, audit)
     install_operations(app, config, database, actor, account, member, audit)
     install_event_routes(app, config, engine, database, account, reject)
+    install_room_routes(app, config, database, actor, member, audit, reject)
     install_assistant_routes(app, config, database, session_record, throttle, reject, bind_tenant,
                              provider)
     if config.frontend_directory:

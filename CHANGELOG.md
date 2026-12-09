@@ -7,6 +7,7 @@
 - Added the `segno` QR library (pure Python, BSD-3-Clause).
 - Added a signed-in session list: see each browser signed in to the account and end any other one (migration 0005 records a start time and a short browser label).
 - Added live workspace updates: a transactional outbox (migration 0006, tenant-isolated) and an authorized event stream; the control page refreshes on change and polls only as a fallback.
+- Added conversations: channels, private two-person conversations and one level of threaded replies (migration 0007, tenant-isolated).
 - Added a read-only AI help assistant for visitors and signed-in members (local model, grounded in the public site content and the user's own workspace state). It ships switched off until its evaluation passes.
 - Added daily encrypted database archives that the server cannot decrypt, an off-host copy and a scheduled restore drill; production moved to PostgreSQL 18.7.
 

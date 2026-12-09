@@ -137,3 +137,14 @@ class AssistantQuestion(Input):
     # Bounded session context held by the browser; nothing is stored server-side.
     history: list[AssistantTurn] = Field(default_factory=list, max_length=ASSISTANT_HISTORY_MAX)
     workspace_id: str | None = Field(default=None, max_length=36)
+
+
+class RoomInput(Input):
+    kind: Literal["channel", "direct"]
+    # A channel's name, or for a direct conversation the other member's user id.
+    name: str | None = Field(default=None, min_length=1, max_length=NAME_MAX)
+    with_user: str | None = Field(default=None, min_length=1, max_length=36)
+
+
+class RoomMessageInput(MessageInput):
+    parent_id: str | None = Field(default=None, min_length=1, max_length=36)
