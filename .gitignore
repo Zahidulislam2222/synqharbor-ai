@@ -44,6 +44,8 @@ id_ed25519
 /backend/runtime/
 /my-project-view/.doc-id
 /my-project-view/*.pdf
+# Private Google Doc source (owner decision 2026-12-09, TASKS P1-09): never published.
+/my-project-view/technical-overview.md
 /venv/
 /node_modules/
 /dist/
