@@ -14,6 +14,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import mfa
+from .assistant import install_assistant_routes
 from .brain_api import install_brain_routes
 from .database import bind_tenant, make_engine, schema_current
 from .models import (
@@ -37,6 +38,7 @@ from .models import (
     now,
 )
 from .operations import install_operations
+from .provider import Provider
 from .schemas import (
     TEXT_MAX,
     AcceptInvitation,
@@ -75,7 +77,7 @@ def lock_user(db: Session, user_id: str) -> User | None:
                      .execution_options(populate_existing=True))
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, provider: Provider | None = None) -> FastAPI:
     config = settings or get_settings()
     engine = make_engine(config)
     app = FastAPI(title=config.api_title, version=config.release,
@@ -647,6 +649,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     install_brain_routes(app, config, database, actor, member, task_record, audit)
     install_operations(app, config, database, actor, account, member, audit)
+    install_assistant_routes(app, config, database, session_record, throttle, reject, bind_tenant,
+                             provider)
     if config.frontend_directory:
         from starlette.staticfiles import StaticFiles
 

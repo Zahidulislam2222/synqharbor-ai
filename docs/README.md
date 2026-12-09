@@ -29,6 +29,7 @@ python scripts/render-overview.py docs/technical-overview.md public/documents/Sy
 | [Operations](operations.md) | Local-first deployment, parity, monitoring and recovery |
 | [Roadmap](roadmap.md) | Ten phases, parallel disciplines and deployment gates |
 | [Implementation inventory](implementation-status.md) | Forty numbered capabilities, actual chatbot absence, remaining assistant requirements and phase ownership |
+| [Help assistant](assistant.md) | Read-only AI help: sources, limits, safeguards and API |
 | [Configuration](configuration.md) | Typed settings, secrets and maintained content ownership |
 | [Legal readiness](legal-readiness.md) | Applicable US/EU privacy, sector and AI obligations |
 | [Release readiness](readiness.md) | Verified, unverified and deferred requirements, ownership and consequences |

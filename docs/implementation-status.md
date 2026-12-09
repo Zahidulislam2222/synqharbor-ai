@@ -4,12 +4,12 @@ Audited 2026-10-18 against the current application source, tracked tests, record
 0.3.0 release evidence and a fresh read of the public deployed OpenAPI contract.
 This is a feature inventory, not a new passing-test count or full readiness verdict.
 
-**The general chatbot/AI help assistant is not implemented.** `/control/` offers
-task-bound drafting/coding agents and workspace messages. Those features do not
-provide a conversational help, navigation or troubleshooting assistant. No assistant
-component or assistant API was found; deployed OpenAPI version 0.3.0 lists 31 paths
-and includes messages/task runs but no assistant endpoint. The owner selected
-**audit and build-plan updates only** for this task; no chatbot code is added.
+**A read-only help assistant is implemented and ships switched off** (2026-12-09,
+Phase 3 first release; see [assistant](assistant.md)). It answers from the public site
+content and, for signed-in users, their own workspace/task state, on the local model.
+It is enabled only after its held-out evaluation passes on the production model;
+until then it is Unverified for answer quality and latency. Task agents and
+workspace messages remain separate capabilities.
 
 **Implemented** below means the named bounded capability exists in source and has
 recorded 0.3.0 qualification, unless its narrower evidence is stated. **Partial**
@@ -48,7 +48,7 @@ a deliberate current architecture choice, not a failed implementation.
 | 25 | GitHub API/webhooks, rendered artifact host and customer deployment connectors | Future; a local Git commit is not these integrations | Narrow grants, signed/deduplicated events, separate-origin views and target recovery; phase 6 |
 | 26 | Text/Markdown sources and citations | Implemented selected immutable snapshots with hashes and revocation checks; [source routes](../backend/app/operations.py), [tests](../backend/tests/test_operations.py) | Search/ingestion lifecycle below remains future; phase 7 |
 | 27 | Retrieval/RAG, indexed knowledge and persistent AI memory | Future beyond selected source context; document source cards do not establish retrieval | Permission-aware ingestion/search, optional evaluated vectors, deletion/retention and holdouts; phase 7 |
-| 28 | General chatbot/project-help AI assistant | Future; no component or API found. Existing task agents and messages are separate capabilities | Public help, signed-in guidance, operator assessment and ASSIST-01; phases 1–10 |
+| 28 | General chatbot/project-help AI assistant | Partial: read-only public help and signed-in guidance implemented and tested with a stand-in model; off in production until the held-out evaluation passes. Operator guidance is Future | Public help, signed-in guidance, operator assessment and ASSIST-01; phases 1–10 |
 | 29 | Business workflow packs, schedules and skills | Future beyond reusable task/draft/review primitives | Accountability/content packs, DST/missed/overlap/retry rules and versioned skills; phase 8 |
 | 30 | MCP/native agent integrations | Future; no qualified adapter claimed by this release | Scope/authentication/tool contracts and real-flow tests if selected; phase 8 |
 | 31 | Frontend/backend deployment | Implemented for operator-managed 0.3.0; recorded source/artifact/live parity and [release checks](release-checklist.md) | Every later hosted change needs new drift/rollback/flow/parity evidence; phases 1, 9, 10 |
@@ -85,7 +85,7 @@ agent or complete credential lifecycle qualification. Private contents stay priv
 | Learning/manual evidence — Rules 13/21 | Ignored manual tooling preserved; study has README only | Extend only for requested learning; tracked automated tests stay separate |
 | Persisted task/run/message/approval state | Implemented PostgreSQL workflow ledger | Not general AI memory or assistant conversation |
 | Selected model/task context | Implemented bounded source snapshots, input hashes and separate review | Does not establish cross-run learning, persistent preferences or ongoing help chat |
-| Assistant session context | Future; general assistant absent | Bounded follow-up/correction, identity isolation, stop/reset and chat lifecycle |
+| Assistant session context | Implemented in the browser: up to six turns, New conversation and Stop; nothing stored server-side | Bounded follow-up/correction, identity isolation, stop/reset and chat lifecycle |
 | Long-term product/agent memory | Future, optional design choice | Owner/purpose/audience/provenance/version/expiry, controlled writes, correction/deletion and poisoned-memory tests |
 | Retrieval indexes/embeddings | Future, optional technology choice | Derived authorized context, revocation/erasure/restore propagation, never an authority source |
 
@@ -99,22 +99,22 @@ recovery and maintenance. Existing subsets do not close those broader gates.
 
 ## Assistant requirements, one by one
 
-All rows describe the missing **general assistant**, not the already implemented
+All rows describe the **general help assistant**, not the already implemented
 task agents. Its [full contract and release gate](../BUILD-PLAN.md#project-specific-ai-assistant-requirement)
 is ASSIST-01. Zahidul Islam owns this planned work; closure is required before that
 assistant scope is enabled or advertised as implemented. No owner exception exists.
 
 | No. | Assistant requirement | Actual status | Dependencies and future implementation |
 |---|---|---|---|
-| A1 | Visible chat/help entry point | Not implemented | Accessible UI with AI identification; phases 1, 3 |
-| A2 | Public feature/navigation/setup help | Not implemented | Maintained public knowledge, useful guided answers and links; phases 1, 5, 7 |
-| A3 | Follow-up questions and corrections | Not implemented for a help assistant | Bounded conversation, stop/reset and unknown/stale/conflicting-answer behavior; phases 3, 5 |
-| A4 | Signed-in account/task-state assistance | Not implemented | Authorized live reads and identity/tenant rechecks; phases 2, 3, 7 |
+| A1 | Visible chat/help entry point | Implemented, hidden while switched off: floating button on every page, AI disclosure, keyboard and Escape support | Accessible UI with AI identification; phases 1, 3 |
+| A2 | Public feature/navigation/setup help | Implemented from public site content with cited pages; answer quality Unverified until evaluation | Maintained public knowledge, useful guided answers and links; phases 1, 5, 7 |
+| A3 | Follow-up questions and corrections | Implemented: six-turn browser context, Stop and New conversation | Bounded conversation, stop/reset and unknown/stale/conflicting-answer behavior; phases 3, 5 |
+| A4 | Signed-in account/task-state assistance | Implemented read-only: own workspaces and the open workspace's tasks/runs, membership and row-level security checked | Authorized live reads and identity/tenant rechecks; phases 2, 3, 7 |
 | A5 | Staff/operator troubleshooting | Not implemented | Separate operator authorization, redacted diagnostics and runbooks; phases 2, 9 |
 | A6 | Assistant action proposals/confirmations | Not implemented | Narrow tool schemas, exact preview/expiry/idempotency/result checks; existing task approval primitives are foundations; phases 4–6 |
-| A7 | Human escalation and outage fallback | Not implemented as an assistant flow | Real published contact route and honest availability; core forms/navigation remain usable; phases 3, 9 |
-| A8 | Chat privacy, retention and user controls | Not implemented for assistant chat | Session/persistent separation, lawful retention/deletion, provider/data assessment; phases 2, 7, 10 |
-| A9 | Assistant quotas, disable/rollback and telemetry | Not implemented for assistant chat | Central config, no paid fallback, bounded tools/context/usage and monitored outcomes; phases 5, 9 |
+| A7 | Human escalation and outage fallback | Implemented: contact link on every error, when the model marks an answer unknown, and for visitor questions with no matching page; button hidden when off or unreachable | Real published contact route and honest availability; core forms/navigation remain usable; phases 3, 9 |
+| A8 | Chat privacy, retention and user controls | Partial: nothing stored server-side, local model only; legal review deferred | Session/persistent separation, lawful retention/deletion, provider/data assessment; phases 2, 7, 10 |
+| A9 | Assistant quotas, disable/rollback and telemetry | Partial: switch, rate budget, concurrency cap and size bounds implemented; telemetry Future (Phase 9) | Central config, no paid fallback, bounded tools/context/usage and monitored outcomes; phases 5, 9 |
 | A10 | Held-out assistant quality/security evaluation | Not executed | Freeze thresholds, actual model/HTTP/UI cases, injection/privacy/permission/duplicate/outage tests and fresh review before release; phases 5, 10 |
 
 ## Verification and next work

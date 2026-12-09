@@ -12,6 +12,9 @@ PASSWORD_MIN = 12
 PASSWORD_MAX = 128
 CRITERIA_MAX = 20
 INVITE_MAX = 128
+ASSISTANT_MESSAGE_MAX = 1000
+ASSISTANT_TURN_MAX = 1500
+ASSISTANT_HISTORY_MAX = 6
 
 
 class Input(BaseModel):
@@ -122,3 +125,15 @@ class PreferencesInput(Input):
     calm: bool
     notifications: bool
     timezone: Literal["Asia/Dhaka", "UTC", "Europe/London", "America/New_York"]
+
+
+class AssistantTurn(Input):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=ASSISTANT_TURN_MAX)
+
+
+class AssistantQuestion(Input):
+    message: str = Field(min_length=1, max_length=ASSISTANT_MESSAGE_MAX)
+    # Bounded session context held by the browser; nothing is stored server-side.
+    history: list[AssistantTurn] = Field(default_factory=list, max_length=ASSISTANT_HISTORY_MAX)
+    workspace_id: str | None = Field(default=None, max_length=36)

@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { control } from "@/config/control";
+import { assistant } from "@/config/assistant";
 import copy from "@/content/control.json";
 import { ApiError, endsSession, request, type Person, type SessionResponse, type WorkspaceRecord, type WorkspaceState,
   type RunRecord, type Receipt, type AccountSession, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
@@ -24,6 +25,8 @@ export function Control() {
   const [registration, setRegistration] = useState(false);
   const [workspaces, setWorkspaces] = useState<WorkspaceRecord[]>([]);
   const [wid, setWid] = useState("");
+  // Tell the help assistant which workspace is open; it reads that state only through the API.
+  useEffect(() => { window.dispatchEvent(new CustomEvent(assistant.workspaceEvent, { detail: wid })); }, [wid]);
   const [state, setState] = useState<WorkspaceState | null>(null);
   const [runs, setRuns] = useState<RunRecord[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);

@@ -1,0 +1,26 @@
+{
+  "open": "Ask the assistant",
+  "close": "Close the assistant",
+  "heading": "Help assistant",
+  "disclosure": "You are talking to an AI assistant. It answers from this site's documentation and, when you are signed in, your own workspace status. It cannot change anything, and it can be wrong: check important answers in the linked pages.",
+  "privacy": "Questions are answered on our own server by a local model and are not stored after the answer. Do not include passwords or personal data.",
+  "label": "Your question",
+  "send": "Ask",
+  "stop": "Stop",
+  "restart": "New conversation",
+  "thinking": "Working on an answer. This can take up to a minute.",
+  "sources": "Sources",
+  "nextStep": "Next step",
+  "escalate": "If this did not help, contact us.",
+  "contact": "Contact page",
+  "stopped": "Stopped. You can ask again.",
+  "you": "You",
+  "ai": "Assistant (AI)",
+  "errors": {
+    "assistant_disabled": "The assistant is switched off right now.",
+    "assistant_busy": "The assistant is answering someone else. Please try again in a minute.",
+    "assistant_unavailable": "The assistant could not answer just now. Please try again or contact us.",
+    "rate_limit": "You have asked many questions in a short time. Please wait a few minutes.",
+    "unavailable": "The assistant could not be reached. Please try again or contact us."
+  }
+}

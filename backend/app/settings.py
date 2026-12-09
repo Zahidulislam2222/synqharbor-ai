@@ -79,6 +79,18 @@ class Settings(BaseSettings):
     repository_targets: dict[str, Path] = {}
     repository_context_bytes: int = 12000
     git_timeout: int = 120
+    # Help assistant (read-only, local model). Off unless explicitly enabled and qualified.
+    assistant_enabled: bool = False
+    assistant_model: str | None = None
+    assistant_knowledge: Path | None = None
+    assistant_concurrency: int = 1
+    assistant_rate_limit: int = 20
+    assistant_sections: int = 4
+    assistant_context_chars: int = 6000
+    assistant_state_items: int = 10
+    assistant_visitor_rate_limit: int = 200
+    assistant_tokens: int = 600
+    assistant_timeout: int = 90
 
     def builder_for(self, mode: str) -> str | None:
         return self.code_builder_model if mode == "code" and self.code_builder_model else self.builder_model
@@ -124,7 +136,9 @@ class Settings(BaseSettings):
                      "inference_max_bytes", "inference_tokens", "inference_context", "inference_threads", "run_lease_seconds",
                      "max_run_attempts", "max_builder_iterations", "max_runs", "max_sources", "max_active_runs", "source_context_bytes", "runner_timeout", "runner_memory_bytes",
                      "runner_output_bytes", "runner_cpu_seconds", "runner_process_limit", "repository_context_bytes", "git_timeout",
-                     "mfa_recovery_codes", "mfa_pending_minutes", "mfa_max_failures"]:
+                     "mfa_recovery_codes", "mfa_pending_minutes", "mfa_max_failures",
+                     "assistant_concurrency", "assistant_rate_limit", "assistant_sections", "assistant_context_chars",
+                     "assistant_state_items", "assistant_visitor_rate_limit", "assistant_tokens", "assistant_timeout"]:
             if int(getattr(self, name)) <= 0:
                 raise ValueError("Limits must be positive")
         if not 0 <= self.mfa_window_steps <= 2:

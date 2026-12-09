@@ -5,6 +5,7 @@ import "@fontsource/instrument-serif/400-italic.css";
 import "./globals.css";
 import { site } from "@/content";
 import { publicSettings } from "@/config/ui";
+import { Assistant } from "@/components/assistant";
 
 const { origin } = publicSettings();
 
@@ -35,7 +36,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<Assistant /></body>
     </html>
   );
 }

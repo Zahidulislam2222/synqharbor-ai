@@ -13,6 +13,7 @@ SynqHarbor AI provides a public website and an operator-managed authenticated wo
 | Approval, audit, run and Git receipt records | Authorization, integrity, support and action reconciliation |
 | Selected task/source/repository context | Installed local model inference on operator-controlled infrastructure |
 | Technical request/security metadata | Hosting, delivery, abuse prevention and diagnostics |
+| Help assistant questions, up to six earlier turns, and for signed-in users their own workspace/task status | Answering the question on the host with a local model; not stored after the answer (see [assistant](assistant.md)) |
 | Browser-local workspace edits | Current `/workspace/` tab only; reload clears that interface state |
 
 Passwords are hashed; plaintext passwords are not stored by the application. Source documents and candidate code can contain personal information, so users must provide only authorized, necessary content. The local model adapter sends no context to a paid/cloud inference endpoint. Model downloads and software updates contact their registries separately from task inference.
