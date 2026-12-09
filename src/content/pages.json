@@ -651,12 +651,17 @@
     "sections": [
       {
         "title": "Roles",
-        "body": "Each workspace has an owner, developers and clients. Owners invite people with expiring invitations, remove members and can stop all work in the workspace. Every member can create tasks. Owners and developers start drafting or coding runs. Clients follow progress, take part in conversations, upload files and give the client approval.",
+        "body": "Each workspace has an owner, developers and clients. Owners invite people with expiring invitations, remove members and can stop all work in the workspace. Every member can create tasks. Owners and developers start drafting or coding runs. Clients follow progress, take part in conversations, upload files and give the client approval. To add a teammate, the owner opens the workspace on the control page, chooses the invitation role and selects Create invitation, then shares the single-use invitation token privately; it expires if unused.",
         "items": []
       },
       {
         "title": "Tasks and acceptance criteria",
         "body": "A task has a title, a description and up to 20 acceptance criteria. Drafting and Python coding runs are started explicitly and stay bounded; every result is saved as a numbered version with a content hash.",
+        "items": []
+      },
+      {
+        "title": "Source documents",
+        "body": "Add a brief as text or a small text or Markdown file under Source documents, then select the documents to include in the next draft. Each saved document is an immutable version; removing a source stops it being used in future work. A source that is too large for the model's context is refused; use a smaller document.",
         "items": []
       },
       {
@@ -686,7 +691,7 @@
       },
       {
         "title": "Account security",
-        "body": "You can turn on two-step sign-in with an authenticator app and keep single-use recovery codes. The account panel lists every browser signed in to your account and lets you end any other session.",
+        "body": "You can turn on two-step sign-in in the account panel: select Set up two-step sign-in, enter your password, scan the QR code with an authenticator app (or type the setup key), enter the six-digit code it shows, then save the recovery codes shown once. Each recovery code works once if you lose your authenticator. If codes are rejected, delete every SynqHarbor entry in your app, enter your password, choose Make a new key and scan again; also check that your phone's time is set automatically. Too many wrong codes lock sign-in: use a recovery code, or contact the operator if you have none. The account panel also lists every browser signed in to your account and lets you end any other session.",
         "items": []
       },
       {
