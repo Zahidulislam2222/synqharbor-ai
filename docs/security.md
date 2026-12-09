@@ -18,6 +18,7 @@ The web service has no code execution route. Workers use pinned local model dige
 | Generated code escape/resource abuse | Isolated guest, private host boundary, bounded resources and negative probes |
 | Stale review or concurrent Git writers | Revision/hash approval, expected-old-ref atomic comparison, native index lock |
 | Worker retries and interrupted writes | Leases/fencing, intent ledger, idempotency and uncertain receipt reconciliation |
+| Malicious or oversized uploads | Name and type allowlist (no archive, HTML, SVG or executable types); content must match the type; archives hidden inside images or PDFs are rejected; PDFs are screened for scripts and actions, including escaped names and compressed streams, as a best-effort check; bounded image headers; per-file, workspace, total and free-space limits; upload slots only for a valid session token, one per session, with a body deadline; hash-addressed private storage that never follows links; and attachment-only downloads with `nosniff` and a sandboxing CSP. Text files may contain markup but are never rendered by this site (FILE-01/02 tests) |
 | Secret/dependency exposure | Ignored environment/recovery stores, public-source scans, pinned dependencies and CI audits |
 
 ## Operator requirements

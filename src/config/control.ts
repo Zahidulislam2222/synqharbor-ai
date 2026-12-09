@@ -6,7 +6,11 @@ export const control = {
   // After the browser gives up on the stream (an error response), try it again this much later.
   liveReopenMilliseconds: 15000,
   requestTimeoutMilliseconds: 15000,
-  limits: { name: 80, title: 100, text: 4000, sourceBytes: 4000, passwordMin: 12, passwordMax: 128, mentions: 10 },
+  // Uploads of up to 10 MiB on a slow connection.
+  uploadTimeoutMilliseconds: 120000,
+  // Mirrors the server allowlist (SH_UPLOAD_TYPES); the server decides.
+  uploadAccept: ".txt,.md,.csv,.json,.pdf,.png,.jpg,.jpeg",
+  limits: { name: 80, title: 100, text: 4000, sourceBytes: 4000, passwordMin: 12, passwordMax: 128, mentions: 10, uploadBytes: 10485760 },
   endpoints: {
     session: "/auth/session", register: "/auth/register", login: "/auth/login",
     logout: "/auth/logout", workspaces: "/workspaces", capabilities: "/capabilities",

@@ -67,6 +67,21 @@ class Settings(BaseSettings):
     max_active_runs: int = 10
     source_context_bytes: int = 8000
     data_directory: Path = Path(__file__).resolve().parents[1] / "data"
+    # Private uploads (None turns uploads off). Must be a real directory, not a link.
+    upload_directory: Path | None = None
+    upload_max_bytes: int = 10485760
+    upload_workspace_bytes: int = 209715200
+    # Matches the nightly files backup bound (held in memory while encrypting).
+    upload_total_bytes: int = 536870912
+    upload_min_free_bytes: int = 21474836480
+    upload_concurrency: int = 2
+    upload_max_files: int = 200
+    upload_image_pixels: int = 50000000
+    upload_types: list[str] = ["txt", "md", "csv", "json", "pdf", "png", "jpg", "jpeg"]
+    # Deleted content is kept this long so a backup taken during deletion stays complete.
+    upload_trash_seconds: int = 172800
+    # Whole-body deadline for an upload, so slow senders release their slot.
+    upload_read_seconds: float = 60
     frontend_directory: Path | None = None
     runner_binary: Path | None = None
     runner_rootfs: Path | None = None
@@ -146,6 +161,8 @@ class Settings(BaseSettings):
         if self.run_lease_seconds <= 2 * self.inference_timeout + self.runner_timeout + 3 * self.runner_cleanup_timeout:
             raise ValueError("Run lease must exceed the bounded builder/reviewer execution")
         for name in ["session_hours", "invite_hours", "list_limit", "max_tasks", "max_messages", "max_rooms", "mention_excerpt_chars",
+                     "upload_max_bytes", "upload_workspace_bytes", "upload_total_bytes",
+                     "upload_concurrency", "upload_max_files", "upload_image_pixels", "upload_trash_seconds",
                      "max_body_bytes", "database_pool_size", "database_pool_timeout", "runner_cleanup_timeout",
                      "rate_window_seconds", "auth_rate_limit", "contact_rate_limit",
                      "session_rate_limit", "write_rate_limit", "retention_days", "sqlite_timeout", "inference_timeout",
@@ -159,9 +176,11 @@ class Settings(BaseSettings):
             if int(getattr(self, name)) <= 0:
                 raise ValueError("Limits must be positive")
         for name in ["stream_poll_seconds", "stream_heartbeat_seconds", "stream_max_seconds", "stream_retry_seconds",
-                     "stream_lookback_seconds"]:
+                     "stream_lookback_seconds", "upload_read_seconds"]:
             if float(getattr(self, name)) <= 0:
                 raise ValueError("Limits must be positive")
+        if self.upload_min_free_bytes < 0:  # zero turns the free-space floor off
+            raise ValueError("Limits must not be negative")
         if not 0 <= self.mfa_window_steps <= 2:
             raise ValueError("MFA window must be between 0 and 2 steps")
         # The issuer prefixes the authenticator label "issuer:account"; a colon would split it.

@@ -19,6 +19,7 @@ Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin
 | `/workspaces`, `/workspaces/{id}/state` | Membership-filtered spaces and saved collaboration state |
 | `/invitations/accept`, workspace invitations/members | Expiring role invitations and member revocation |
 | Workspace tasks/messages/preferences | Validated collaboration, task revisions and per-account preferences |
+| Workspace files | Private uploads (raw body, `?name=`), listing, attachment-only downloads and deletion |
 | Workspace rooms and room messages | Channels for every member, private two-person conversations and one level of replies |
 | Workspace sources/repositories/execution | Scoped knowledge, operator-granted repository visibility and stop state |
 | Task runs, workspace runs | Explicit draft/code submission, bounded durable processing and cancellation |
@@ -56,6 +57,18 @@ short excerpt. `POST .../mentions/read` marks the listed ones read, or all of th
 A direct conversation is visible only to its two participants. Everyone else gets 404,
 the same as for a missing room. Its messages never appear in the workspace overview or
 its activity list, and the live update stream carries only the changed resource kind.
+
+## Files
+
+`POST /workspaces/{id}/files?name=report.pdf` with the raw file as the body
+(`application/octet-stream`) stores a private file. Allowed types are configured
+(by default text, Markdown, CSV, JSON, PDF, PNG and JPEG). The content must match the
+type; archives (also hidden inside images or PDFs), HTML, SVG, PDFs with scripts or
+actions, and oversized image headers are rejected with 422 `file_rejected`. Limits: 413 `body_limit` per file, 409
+`quota_exceeded` per workspace, 409 `name_taken`, 507 `storage_full`, and 503
+`upload_busy` when too many uploads are in progress (one per session), 408
+`upload_timeout` when the body does not arrive in time. `GET .../files/{file}` always
+returns an attachment. Clients may delete their own files; owners and developers any.
 
 ## Live workspace updates
 

@@ -155,6 +155,21 @@ class RoomMember(Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
 
 
+class StoredFile(Base):
+    """A private upload that passed validation. Content lives outside the database at
+    <upload_directory>/blobs/<workspace_id>/<sha256>; nothing user-supplied names a path."""
+    __tablename__ = "stored_files"
+    __table_args__ = (UniqueConstraint("workspace_id", "name"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identity)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    media_type: Mapped[str] = mapped_column(String(60))
+    size: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+
+
 class Mention(Base):
     """A member named in a message they can see; unread until they mark it read."""
     __tablename__ = "mentions"

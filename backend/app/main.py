@@ -1,5 +1,7 @@
 """Same-origin authenticated collaboration API. No model or shell execution."""
+import asyncio
 import hmac
+import re
 from collections.abc import Iterator
 from typing import Annotated, Any, NoReturn
 
@@ -18,6 +20,7 @@ from .assistant import install_assistant_routes
 from .brain_api import install_brain_routes
 from .database import bind_tenant, make_engine, schema_current
 from .events import install_event_routes
+from .files import install_file_routes
 from .models import (
     SESSION_CLIENT_MAX,
     Approval,
@@ -59,7 +62,7 @@ from .schemas import (
     TaskInput,
     WorkspaceInput,
 )
-from .security import BodyLimit, csrf_token, token, token_hash
+from .security import BodyLimit, csrf_token, token, token_hash, upload_admission
 from .settings import Settings, get_settings
 
 # Characters of the token hash used as a session's public id in the account session list.
@@ -660,12 +663,30 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     install_operations(app, config, database, actor, account, member, audit)
     install_event_routes(app, config, engine, database, account, reject)
     install_room_routes(app, config, database, actor, member, audit, reject)
+    install_file_routes(app, config, database, actor, member, audit, reject)
     install_assistant_routes(app, config, database, session_record, throttle, reject, bind_tenant,
                              provider)
     if config.frontend_directory:
         from starlette.staticfiles import StaticFiles
 
         app.mount("/", StaticFiles(directory=config.frontend_directory, html=True), name="frontend")
-    app.add_middleware(BodyLimit, maximum=config.max_body_bytes)
+    uploads = re.compile(re.escape(config.api_prefix) + r"/workspaces/[^/]+/files")
+    upload_gate = upload_admission(config.cookie_name, secret, config.public_origin)
+
+    async def admit_upload(scope: Any) -> str | None:
+        """Upload slots go only to signed-in, unexpired sessions: one per user."""
+        hashed = upload_gate(scope)
+        if hashed is None:
+            return None
+
+        def lookup() -> str | None:
+            with Session(engine) as db:
+                login = db.get(LoginSession, hashed)
+                return login.user_id if login and login.user_id and login.expires_at > now() else None
+
+        return await asyncio.to_thread(lookup)
+    app.add_middleware(BodyLimit, maximum=config.max_body_bytes, large=uploads,
+                       large_maximum=config.upload_max_bytes, large_slots=config.upload_concurrency,
+                       admit=admit_upload, deadline=config.upload_read_seconds)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.allowed_hosts)
     return app

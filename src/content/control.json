@@ -104,7 +104,15 @@
     "mfa_locked": "Too many wrong codes. Sign in with a recovery code, or contact the operator.",
     "mfa_reenrollment_required": "Your authenticator setup can no longer be read. Use a recovery code to sign in, turn two-step sign-in off with another recovery code, then set it up again. If you have no codes left, contact the operator.",
     "use_sign_out": "Use Sign out to end the session you are using now.",
-    "too_many_mentions": "Choose at most 10 people to notify."
+    "too_many_mentions": "Choose at most 10 people to notify.",
+    "file_rejected": "That file was rejected: check its name and type, and that its contents match the type.",
+    "quota_exceeded": "This workspace has reached its file storage limit.",
+    "storage_full": "File storage is full right now. Try again later.",
+    "uploads_unavailable": "File uploads are not available right now.",
+    "upload_busy": "Other uploads are in progress. Try again in a moment.",
+    "name_taken": "A file with that name already exists in this workspace.",
+    "body_limit": "That is too large to send. Files can be up to 10 MB.",
+    "upload_timeout": "The upload took too long. Check your connection and try again."
   },
   "repository": "Approved repository scope",
   "noRepository": "No repository selected",
@@ -191,5 +199,15 @@
     "unread": "New:",
     "openConversation": "Open conversation",
     "markRead": "Mark all as read"
+  },
+  "files": {
+    "heading": "Files",
+    "note": "Private to this workspace. Text, CSV, JSON, PDF, PNG and JPEG up to 10 MB; files are checked and always download as attachments.",
+    "none": "No files yet.",
+    "choose": "File",
+    "upload": "Upload",
+    "delete": "Delete",
+    "deleteNamed": "Delete {name}",
+    "formerMember": "Former member"
   }
 }

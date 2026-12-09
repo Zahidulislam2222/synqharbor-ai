@@ -28,6 +28,10 @@ restore drill: the newest archive is decrypted off-host, streamed to a throwaway
 container with no network on the host, checked against the manifest's row counts,
 and removed with its data volume. During that drill the decrypted dump is briefly on
 the host, which already holds the live data. Drills never touch the production database.
+Right after the dump, the same run archives the private upload blobs (and recently
+deleted ones, which wait two days in a trash folder) as a second encrypted archive, so
+every file record in the dump has its content in that run. The drill decrypts it and
+checks that each restored file record has content whose hash matches.
 The recovery point is up to one day plus the time since the last successful pull;
 continuous point-in-time recovery is not configured.
 

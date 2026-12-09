@@ -1,8 +1,11 @@
 """Scheduled encrypted archives: format, key separation, retention and templates."""
 import datetime as dt
+import hashlib
 import importlib.util
+import io
 import json
 import sys
+import tarfile
 from pathlib import Path
 from string import Template
 from types import ModuleType
@@ -94,7 +97,7 @@ def test_backup_templates_render_every_placeholder() -> None:
     values = {"COMPOSE_PROJECT": "p", "BACKEND_ROOT": "/b", "DATABASE": "d", "DUMP_TIMEOUT_SECONDS": "600",
               "PYTHON": "/py", "BACKUP_ROOT": "/r", "BACKUP_DIRECTORY": "/r/archives",
               "SERVICE_TIMEOUT_SECONDS": "900", "BACKUP_CALENDAR": "*-*-* 03:30:00 UTC",
-              "MAX_DUMP_BYTES": "1048576"}
+              "MAX_DUMP_BYTES": "1048576", "UPLOAD_DIRECTORY": "/s/api/uploads"}
     for name in ("backup.sh.template", "backup.service.template", "backup.timer.template"):
         rendered = Template((INFRA / name).read_text(encoding="utf-8")).substitute(values)
         expect(not any("${" + key + "}" in rendered for key in values), name + " left a placeholder")
@@ -102,3 +105,55 @@ def test_backup_templates_render_every_placeholder() -> None:
     expect('"$container"' in script and '"${PSQL[1]}"' in script and "set -euo pipefail" in script,
            "shell variables survive rendering")
     expect("--snapshot=" in script and "store " in script.split("pg_dump")[-1], "store runs after, not inside, the dump")
+    expect(script.index("store-files") > script.index(" store "), "files are archived after the database dump")
+    limit_block = script[script.index("ulimit -f"):script.index(")", script.index("dump\"")) + 1]
+    expect(script.index("(\n  ulimit -f") < script.index("pg_dump --username") < script.index("\n)\n"),
+           "the file-size limit applies to pg_dump only: " + limit_block)
+
+
+def test_files_archive_holds_blobs_and_trash_but_never_links(tmp_path: Path) -> None:
+    uploads = tmp_path / "uploads"
+    (uploads / "blobs" / "w1").mkdir(parents=True)
+    (uploads / "trash" / "w1").mkdir(parents=True)
+    (uploads / "quarantine").mkdir()
+    kept = b"kept content"
+    (uploads / "blobs" / "w1" / hashlib.sha256(kept).hexdigest()).write_bytes(kept)
+    (uploads / "trash" / "w1" / "deleted").write_bytes(b"deleted content")
+    (uploads / "quarantine" / "x.part").write_bytes(b"half written")
+    secret = tmp_path / "secret.txt"
+    secret.write_bytes(b"outside")
+    (uploads / "blobs" / "w1" / "link").symlink_to(secret)
+    settings = config(tmp_path)
+    result = archive.store_files(settings, uploads)
+    expect(result["files"] == 2, str(result))
+    stored = Path(settings.directory) / result["archive"]
+    manifest = json.loads((stored.parent / (stored.name + ".json")).read_text())
+    payload = archive.decrypt(stored.read_bytes(), KEYS[0])
+    expect(hashlib.sha256(payload).hexdigest() == manifest["tar_sha256"])
+    with tarfile.open(fileobj=io.BytesIO(payload)) as handle:
+        names = sorted(handle.getnames())
+        expect(all(member.isreg() for member in handle.getmembers()), "regular files only")
+    expect(names == ["blobs/w1/" + hashlib.sha256(kept).hexdigest(), "trash/w1/deleted"], str(names))
+    with pytest.raises(RuntimeError):
+        archive.store_files(config(tmp_path, max_files_bytes=5), uploads)
+    empty = archive.store_files(settings, tmp_path / "missing")
+    expect(empty["files"] == 0, "no upload directory still produces a (empty) archive")
+
+
+def test_files_archive_finds_content_moved_to_trash_and_purges_old_trash(tmp_path: Path) -> None:
+    import os
+    import time
+
+    uploads = tmp_path / "uploads"
+    (uploads / "blobs" / "w").mkdir(parents=True)
+    (uploads / "trash" / "w").mkdir(parents=True)
+    (uploads / "trash" / "w" / "moved").write_bytes(b"moved during the run")
+    payload, count = archive.files_tar(uploads, 1000)
+    expect(count == 1)
+    stale = uploads / "trash" / "w" / "stale"
+    stale.write_bytes(b"old")
+    old = time.time() - 10_000
+    os.utime(stale, (old, old))
+    result = archive.store_files(config(tmp_path, trash_seconds=60), uploads)
+    expect(result["trash_purged"] == 1 and not stale.exists(), "the nightly run purges expired trash")
+    expect((uploads / "trash" / "w" / "moved").exists(), "recent trash is kept")

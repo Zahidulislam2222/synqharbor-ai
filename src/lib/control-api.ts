@@ -36,6 +36,23 @@ export async function request<T>(path: string, csrf: string, body?: unknown, met
   catch { throw new ApiError("unavailable", 0); }
 }
 
+/** Sends a file's raw bytes; the server validates name, type, content and quotas. */
+export async function uploadFile<T>(path: string, csrf: string, file: File): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(control.apiPrefix + path + "?name=" + encodeURIComponent(file.name), {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      signal: AbortSignal.timeout(control.uploadTimeoutMilliseconds),
+      headers: { "Content-Type": "application/octet-stream", "X-CSRF-Token": csrf }, body: file,
+    });
+  } catch { throw new ApiError("unavailable", 0); }
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({})) as { detail?: { code?: string } };
+    throw new ApiError(error.detail?.code ?? "unavailable", response.status);
+  }
+  return await response.json() as T;
+}
+
 export interface Person { id: string; name: string; email: string; mfa_enabled?: boolean }
 export interface AccountSession { id: string; created_at: number | null; expires_at: number; client: string | null; current: boolean }
 export interface SessionResponse { user: Person | null; csrf: string; mfa_required?: boolean }

@@ -10,6 +10,7 @@ SynqHarbor AI provides a public website and an operator-managed authenticated wo
 |---|---|
 | Account name, email, password hash and session, including each signed-in session's start time and a browser label (user-agent, at most 120 characters) | Authentication, account access and the account's own session list, in the application database; removed when the session ends or expires, encrypted backup copies expire with backup retention |
 | Memberships, tasks, messages, selected sources and artifacts | Requested collaboration and delivery; database and authorized local worker |
+| Uploaded files (name, type, size, content hash, uploader) | Private to the workspace on the host disk, outside the web root; downloads re-check membership. Deleted content is kept for two days so backups stay complete and removed by the next daily backup run (within about three days); encrypted backup copies expire with backup retention |
 | Approval, audit, run and Git receipt records | Authorization, integrity, support and action reconciliation |
 | Selected task/source/repository context | Installed local model inference on operator-controlled infrastructure |
 | Technical request/security metadata | Hosting, delivery, abuse prevention and diagnostics |

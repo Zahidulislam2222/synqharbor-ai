@@ -20,7 +20,13 @@ echo "SELECT json_object_agg(table_name, (xpath('/row/c/text()', query_to_xml(fo
 read -r -t 120 counts <&"$${PSQL[0]}"
 printf '%s' "$$counts" > "$$work/counts.json"
 # Bound the plaintext temp file before it can fill the disk (ulimit counts 512-byte blocks).
-ulimit -f $$(( ${MAX_DUMP_BYTES} / 512 + 1 ))
-docker exec --user 999 "$$container" timeout ${DUMP_TIMEOUT_SECONDS} \
-  pg_dump --username postgres --format custom --snapshot="$$snapshot" --dbname ${DATABASE} > "$$work/dump"
+# The subshell keeps the limit on pg_dump's output only, not on the later archive steps.
+(
+  ulimit -f $$(( ${MAX_DUMP_BYTES} / 512 + 1 ))
+  docker exec --user 999 "$$container" timeout ${DUMP_TIMEOUT_SECONDS} \
+    pg_dump --username postgres --format custom --snapshot="$$snapshot" --dbname ${DATABASE} > "$$work/dump"
+)
 ${PYTHON} ${BACKUP_ROOT}/backup_archive.py store ${BACKUP_ROOT}/backup-config.json "$$work/counts.json" < "$$work/dump"
+# Upload blobs after the dump: blobs are immutable and deletions wait in trash/ for longer
+# than a backup interval, so every file record in the dump finds its content here.
+${PYTHON} ${BACKUP_ROOT}/backup_archive.py store-files ${BACKUP_ROOT}/backup-config.json ${UPLOAD_DIRECTORY}
