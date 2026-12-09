@@ -5,7 +5,7 @@ import Link from "next/link";
 import { control } from "@/config/control";
 import copy from "@/content/control.json";
 import { ApiError, endsSession, request, type Person, type SessionResponse, type WorkspaceRecord, type WorkspaceState,
-  type RunRecord, type Receipt, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
+  type RunRecord, type Receipt, type AccountSession, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
 import { qrPath } from "@/lib/qr-path";
 import styles from "./control.module.css";
 
@@ -45,6 +45,8 @@ export function Control() {
   // use an authenticator or password manager), dropped when a different identity appears.
   const [mfaSetup, setMfaSetup] = useState<{ owner: string; secret: string; uri: string; qr: string[] } | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<{ owner: string; codes: string[] } | null>(null);
+  // Loaded on request, tagged with the identity that asked, like the setup key.
+  const [accountSessions, setAccountSessions] = useState<{ owner: string; list: AccountSession[] } | null>(null);
   const navigateWorkspace = useCallback((next: string) => {
     generation.current++;
     workspaceScope.current = next;
@@ -66,6 +68,7 @@ export function Control() {
     identity.current = next; csrf.current = session.csrf;
     setMfaSetup((setup) => setup && setup.owner === next ? setup : null);
     setRecoveryCodes((codes) => codes && codes.owner === next ? codes : null);
+    setAccountSessions((list) => list && list.owner === next ? list : null);
     setUser(session.user); setMfaPending(!session.user && session.mfa_required === true);
   }, []);
 
@@ -303,6 +306,26 @@ export function Control() {
         <button disabled={busy} onClick={() => { void action(async () => {
           await request("/auth/revoke-sessions", csrf.current, {}); clearPrivateState(); forgetMfaSecrets(); identity.current = null; setUser(null);
         }); }}>{copy.revokeSessions}</button></div>
+      <section className={styles.panel} aria-labelledby="sessions-heading">
+        <h2 id="sessions-heading">{copy.sessions.heading}</h2>
+        <p>{copy.sessions.help}</p>
+        <button type="button" disabled={busy} onClick={() => { void action(async () => {
+          const owner = user.id;
+          setAccountSessions({ owner, list: await request<AccountSession[]>(control.endpoints.sessions, csrf.current) });
+        }); }}>{accountSessions?.owner === user.id ? copy.sessions.reload : copy.sessions.show}</button>
+        {accountSessions?.owner === user.id && <ul aria-label={copy.sessions.heading}>
+          {accountSessions.list.map((item) => <li key={item.id}>
+            <span>{item.client ?? copy.sessions.unknownClient}</span>{" · "}
+            <span>{item.created_at ? copy.sessions.started + " " + new Date(item.created_at * 1000).toLocaleString() : copy.sessions.startedUnknown}</span>
+            {item.current ? <strong>{" · " + copy.sessions.current}</strong> :
+              <button type="button" disabled={busy} onClick={() => { void action(async () => {
+                const owner = user.id;
+                await request(control.endpoints.sessions + "/" + item.id, csrf.current, {}, "DELETE");
+                setAccountSessions({ owner, list: await request<AccountSession[]>(control.endpoints.sessions, csrf.current) });
+              }); }}>{copy.sessions.end}</button>}
+          </li>)}
+        </ul>}
+      </section>
       <section className={styles.panel} aria-labelledby="mfa-heading">
         <h2 id="mfa-heading">{copy.mfa.heading}</h2>
         {recoveryCodes?.owner === user.id ? <>

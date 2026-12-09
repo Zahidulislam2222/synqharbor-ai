@@ -1,0 +1,17 @@
+[Unit]
+Description=SynqHarbor encrypted database archive
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash ${BACKUP_ROOT}/run-backup.sh
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ReadWritePaths=${BACKUP_DIRECTORY}
+TimeoutStartSec=${SERVICE_TIMEOUT_SECONDS}

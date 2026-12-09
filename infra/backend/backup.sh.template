@@ -1,0 +1,26 @@
+#!/bin/bash
+# Daily encrypted database archive (doubled dollar signs are literal for string.Template).
+# Rendered from backup.sh.template; values come from the private deployment
+# configuration. The host holds only the public key.
+#
+# Row counts and the dump read one exported snapshot, so the manifest describes exactly
+# the archived data. The dump is written to a private temporary file and stored only
+# if pg_dump succeeded, so a truncated dump can never become the newest archive.
+set -euo pipefail
+container=$$(docker compose -p ${COMPOSE_PROJECT} -f ${BACKEND_ROOT}/current/services.compose.yaml ps -q database)
+test -n "$$container"
+work=$$(mktemp -d)
+coproc PSQL { docker exec -i --user 999 "$$container" psql --username postgres -d ${DATABASE} -At -q -v ON_ERROR_STOP=1; }
+cleanup() { echo "ROLLBACK;" >&"$${PSQL[1]}" 2>/dev/null || true; rm -rf "$$work"; }
+trap cleanup EXIT
+echo "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT pg_export_snapshot();" >&"$${PSQL[1]}"
+read -r -t 60 snapshot <&"$${PSQL[0]}"
+test -n "$$snapshot"
+echo "SELECT json_object_agg(table_name, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', table_name), false, true, '')))[1]::text::bigint) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';" >&"$${PSQL[1]}"
+read -r -t 120 counts <&"$${PSQL[0]}"
+printf '%s' "$$counts" > "$$work/counts.json"
+# Bound the plaintext temp file before it can fill the disk (ulimit counts 512-byte blocks).
+ulimit -f $$(( ${MAX_DUMP_BYTES} / 512 + 1 ))
+docker exec --user 999 "$$container" timeout ${DUMP_TIMEOUT_SECONDS} \
+  pg_dump --username postgres --format custom --snapshot="$$snapshot" --dbname ${DATABASE} > "$$work/dump"
+${PYTHON} ${BACKUP_ROOT}/backup_archive.py store ${BACKUP_ROOT}/backup-config.json "$$work/counts.json" < "$$work/dump"

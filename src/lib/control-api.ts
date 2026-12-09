@@ -37,6 +37,7 @@ export async function request<T>(path: string, csrf: string, body?: unknown, met
 }
 
 export interface Person { id: string; name: string; email: string; mfa_enabled?: boolean }
+export interface AccountSession { id: string; created_at: number | null; expires_at: number; client: string | null; current: boolean }
 export interface SessionResponse { user: Person | null; csrf: string; mfa_required?: boolean }
 export interface WorkspaceRecord { id: string; name: string; role: string }
 export interface ControlTask {

@@ -14,6 +14,23 @@ Start database/inference, take a consistent encrypted backup, apply migrations, 
 
 Monitor HTTPS, eligible errors/latency, pool saturation, queue age, worker liveness, disk/memory, model latency and lease/reconciliation failures. Limit log size, redact credentials/content and define retention. Inspect error-budget burn before risky changes. Record incidents and remediation; public status must not disclose private topology or credentials.
 
+## Scheduled backups
+
+A systemd timer on the host (`infra/backend/backup.timer.template`) takes a daily
+`pg_dump` and encrypts it with `infra/backend/backup_archive.py`: a fresh AES-256-GCM
+key per archive, wrapped with an RSA-4096 public key. The host holds only the public
+key, so the stored archives cannot be read with anything found on the host. Each
+archive gets a manifest with its hash, the dump hash and per-table row counts taken in
+the same database snapshot as the dump; a dump that fails is never stored. Retention
+on the host and off-host is set in the private deployment configuration. The key
+holder copies new archives off the host daily, verifies their hashes and runs a
+restore drill: the newest archive is decrypted off-host, streamed to a throwaway
+container with no network on the host, checked against the manifest's row counts,
+and removed with its data volume. During that drill the decrypted dump is briefly on
+the host, which already holds the live data. Drills never touch the production database.
+The recovery point is up to one day plus the time since the last successful pull;
+continuous point-in-time recovery is not configured.
+
 ## Rollback
 
 Keep the previous release, proxy/service configuration and encrypted database backup. Stop new admissions and let bounded work finish or cancel/reconcile it. Restore the previous frontend/API configuration and restart only project services. Database migrations are additive but schema compatibility must be checked; never blindly downgrade a database with accepted writes. If restoration is required, document lost-write scope against RPO, restore to an isolated database, verify rows/authorization, then reopen. Record actual RTO and final parity.

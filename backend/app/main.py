@@ -17,6 +17,7 @@ from . import mfa
 from .brain_api import install_brain_routes
 from .database import bind_tenant, make_engine, schema_current
 from .models import (
+    SESSION_CLIENT_MAX,
     Approval,
     Artifact,
     AuditEvent,
@@ -57,6 +58,8 @@ from .schemas import (
 from .security import BodyLimit, csrf_token, token, token_hash
 from .settings import Settings, get_settings
 
+# Characters of the token hash used as a session's public id in the account session list.
+SESSION_ID_LENGTH = 16
 
 def reject(status: int, code: str) -> NoReturn:
     raise HTTPException(status_code=status, detail={"code": code})
@@ -177,10 +180,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         db.add(AuditEvent(workspace_id=workspace, actor_id=user.id,
                           action=action, resource_id=resource))
 
-    def new_session(db: Session, response: Response, user_id: str | None) -> str:
+    def new_session(db: Session, response: Response, user_id: str | None, request: Request | None = None) -> str:
         raw = token()
-        db.add(LoginSession(token_hash=token_hash(raw), user_id=user_id,
-                            expires_at=now() + config.session_hours * 3600))
+        client = request.headers.get("user-agent", "")[:SESSION_CLIENT_MAX] if request and user_id else None
+        db.add(LoginSession(token_hash=token_hash(raw), user_id=user_id, created_at=now() if user_id else None,
+                            client=client or None, expires_at=now() + config.session_hours * 3600))
         response.set_cookie(config.cookie_name, raw, httponly=True, secure=config.secure_cookies,
                             samesite="lax", path="/", max_age=config.session_hours * 3600)
         return csrf_token(secret, raw)
@@ -297,7 +301,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         db.add(user)
         db.flush()
         db.delete(old)
-        return {"user": user_data(user), "csrf": new_session(db, response, user.id)}
+        return {"user": user_data(user), "csrf": new_session(db, response, user.id, request)}
 
     @app.post(prefix + "/auth/login")
     def login(payload: Credentials, request: Request, response: Response,
@@ -318,7 +322,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response.set_cookie(config.cookie_name, raw, httponly=True, secure=config.secure_cookies,
                                 samesite="lax", path="/", max_age=config.mfa_pending_minutes * 60)
             return {"user": None, "mfa_required": True, "csrf": csrf_token(secret, raw)}
-        return {"user": user_data(user), "csrf": new_session(db, response, user.id)}
+        return {"user": user_data(user), "csrf": new_session(db, response, user.id, request)}
 
     @app.post(prefix + "/auth/mfa/verify")
     def verify_second_factor(payload: MfaVerification, request: Request, response: Response,
@@ -328,7 +332,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             reject(409, "no_pending_sign_in")
         user = second_factor(db, pending.pending_user_id, payload.code, payload.recovery_code)
         db.delete(pending)
-        return {"user": user_data(user), "csrf": new_session(db, response, user.id)}
+        return {"user": user_data(user), "csrf": new_session(db, response, user.id, request)}
 
     @app.post(prefix + "/auth/mfa/enroll")
     def enroll_second_factor(user: Annotated[User, Depends(account)],
@@ -388,6 +392,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         locked.mfa_secret = locked.mfa_enabled_at = locked.mfa_last_step = None
         db.execute(delete(MfaRecoveryCode).where(MfaRecoveryCode.user_id == locked.id))
         return {"user": user_data(locked)}
+
+    @app.get(prefix + "/auth/sessions")
+    def list_sessions(request: Request, user: Annotated[User, Depends(account)],
+                      db: Annotated[Session, Depends(database, scope="function")]) -> list[dict[str, Any]]:
+        current = token_hash(request.cookies.get(config.cookie_name, ""))
+        records = db.scalars(select(LoginSession).where(LoginSession.user_id == user.id,
+                                                        LoginSession.expires_at > now())
+                             .order_by(LoginSession.created_at.desc().nulls_last()).limit(config.list_limit))
+        # The public id is a prefix of the token hash: it identifies a row, never the token.
+        return [{"id": record.token_hash[:SESSION_ID_LENGTH], "created_at": record.created_at,
+                 "expires_at": record.expires_at, "client": record.client,
+                 "current": record.token_hash == current} for record in records]
+
+    @app.delete(prefix + "/auth/sessions/{session_id}", status_code=204)
+    def end_session(session_id: str, request: Request, user: Annotated[User, Depends(account)],
+                    db: Annotated[Session, Depends(database, scope="function")]) -> None:
+        if len(session_id) != SESSION_ID_LENGTH or not all(c in "0123456789abcdef" for c in session_id):
+            reject(404, "not_found")
+        current = token_hash(request.cookies.get(config.cookie_name, ""))
+        if current.startswith(session_id):
+            reject(409, "use_sign_out")
+        ended = db.execute(delete(LoginSession).where(LoginSession.user_id == user.id,
+                                                      LoginSession.token_hash.startswith(session_id))
+                           .returning(LoginSession.token_hash)).all()
+        if not ended:
+            reject(404, "not_found")
 
     @app.post(prefix + "/auth/logout", status_code=204)
     def logout(request: Request, response: Response,

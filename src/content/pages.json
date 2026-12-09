@@ -441,7 +441,7 @@
     "sections": [
       {
         "title": "Data and purposes",
-        "body": "Passwords are hashed; plaintext passwords are not stored by the application. Source documents and candidate code can contain personal information, so users must provide only authorized, necessary content. The local model adapter sends no context to a paid/cloud inference endpoint. Model downloads and software updates contact their registries separately from task inference.",
+        "body": "Passwords are hashed; plaintext passwords are not stored by the application. Source documents and candidate code can contain personal information, so users must provide only authorized, necessary content. The local model adapter sends no context to a paid/cloud inference endpoint. Model downloads and software updates contact their registries separately from task inference. Each signed-in session also records its start time and a browser label (at most 120 characters) so you can see and end your own sessions; the record is removed when the session ends or expires, and encrypted backup copies expire with backup retention.",
         "items": []
       },
       {

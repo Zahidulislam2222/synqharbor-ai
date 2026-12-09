@@ -102,7 +102,8 @@
     "mfa_enrollment_unavailable": "Start two-step setup again to get a new key.",
     "mfa_not_enabled": "Two-step sign-in is not on.",
     "mfa_locked": "Too many wrong codes. Sign in with a recovery code, or contact the operator.",
-    "mfa_reenrollment_required": "Your authenticator setup can no longer be read. Use a recovery code to sign in, turn two-step sign-in off with another recovery code, then set it up again. If you have no codes left, contact the operator."
+    "mfa_reenrollment_required": "Your authenticator setup can no longer be read. Use a recovery code to sign in, turn two-step sign-in off with another recovery code, then set it up again. If you have no codes left, contact the operator.",
+    "use_sign_out": "Use Sign out to end the session you are using now."
   },
   "repository": "Approved repository scope",
   "noRepository": "No repository selected",
@@ -148,5 +149,16 @@
     "manualHelp": "Cannot scan? Choose \"enter a setup key\" in the app and type this key, time-based:",
     "restartHelp": "Codes still rejected? Delete every SynqHarbor entry in your app, enter your password and make a new key, then scan again.",
     "restart": "Make a new key"
+  },
+  "sessions": {
+    "heading": "Signed-in sessions",
+    "help": "Every browser or device signed in to your account. End any session you do not recognise; it is signed out at its next request.",
+    "show": "Show signed-in sessions",
+    "reload": "Refresh the list",
+    "unknownClient": "Unknown browser",
+    "started": "started",
+    "startedUnknown": "started before session details were recorded",
+    "current": "this session",
+    "end": "End session"
   }
 }

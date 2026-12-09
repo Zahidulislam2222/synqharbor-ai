@@ -5,6 +5,8 @@
 - Added PostgreSQL row-level security on every workspace table (migration 0004) beneath the application's membership checks.
 - Two-step setup now shows a QR code, keeps the same key when the page reloads, offers an explicit "Make a new key", and no longer clears the account panel when you return to the tab.
 - Added the `segno` QR library (pure Python, BSD-3-Clause).
+- Added a signed-in session list: see each browser signed in to the account and end any other one (migration 0005 records a start time and a short browser label).
+- Added daily encrypted database archives that the server cannot decrypt, an off-host copy and a scheduled restore drill; production moved to PostgreSQL 18.7.
 
 ## Updates deployed 2026-12-05 (version string still 0.3.0)
 

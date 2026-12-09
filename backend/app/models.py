@@ -34,6 +34,10 @@ class User(Base):
     mfa_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
+# Column size for the session list's client label (browser user-agent, truncated).
+SESSION_CLIENT_MAX = 120
+
+
 class LoginSession(Base):
     __tablename__ = "login_sessions"
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -41,6 +45,9 @@ class LoginSession(Base):
     expires_at: Mapped[int] = mapped_column(BigInteger, index=True)
     # Password accepted but second factor outstanding: grants no access.
     pending_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    # Shown in the account's session list; null for sessions created before migration 0005.
+    created_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    client: Mapped[str | None] = mapped_column(String(SESSION_CLIENT_MAX), nullable=True)
 
 
 class MfaRecoveryCode(Base):
