@@ -7,14 +7,17 @@ The frontend and authenticated control plane implement two bounded core workflow
 2. Operator-granted Python repository scope → proposed multi-file change → protected
    isolated tests → separate review → both human approvals → approved Git commit.
 
-These are task-bound agent workflows. A general chatbot for public help, navigation,
-account-state questions or operator troubleshooting is not implemented. Workspace
-messages are not that assistant. See the [feature-by-feature inventory](implementation-status.md)
-and future ASSIST-01 contract in the [build plan](../BUILD-PLAN.md).
+An approved coding result can also be delivered to a granted GitHub repository as a
+review branch and pull request (see [API](api.md)). Schedules start the first workflow
+at a set local time; their results still need both approvals.
 
-These workflows do not establish completion of the ten-phase production roadmap.
-Unrestricted language/build environments, remote deployment connectors, production tenancy
-qualification, cloud surfaces and capacity/recovery targets remain separate gates.
+These are task-bound agent workflows. The separate read-only [help assistant](assistant.md)
+is built and switched off until it passes evaluation; operator troubleshooting help is not
+implemented. Workspace messages are not that assistant. See the
+[feature-by-feature inventory](implementation-status.md).
+
+Unrestricted language/build environments, customer deployment connectors, cloud surfaces
+and capacity/recovery targets remain separate gates.
 
 ## Run locally
 

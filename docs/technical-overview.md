@@ -1,186 +1,217 @@
-# Page 1 — Product and ownership
+# Page 1 — Product, ownership and release 0.4.0
 
-The release combines a static Next.js frontend with a same-origin FastAPI control plane, PostgreSQL ledger, separate durable worker, local Ollama inference and rootless gVisor execution. The web process never executes submitted code. /control/ uses authenticated persisted records. /workspace/ maintains separate browser-tab-local interaction state, cleared on reload.
+SynqHarbor AI is a self-hostable collaboration and controlled AI delivery platform. Clients, developers and operators work in one workspace; bounded AI agents draft and code inside that workspace, and every result needs two distinct human approvals before anything is delivered. The project and its public repository are maintained by Zahidul Islam. Source is licensed under Apache 2.0.
 
-PostgreSQL owns run claims, leases, attempts, artifacts, approvals, audit events, delivery intents and receipts. Model calls occur outside database transactions. Fencing and revision checks prevent stale workers from publishing. Workspace stop, source/member revocation and repository grant changes serialize with publication. An acknowledged change prevents subsequent publication or waits for the bounded in-flight operation.
+Release 0.4.0 (2026-12-10) is deployed on the public website and API. It collects every change since 0.3.0: tenant row-level security, two-step sign-in with QR setup, a signed-in session list, live updates, conversations and mentions, private file uploads, a GitHub review-branch connector, permanent source erasure, schedules for recurring drafts, nightly encrypted backups with restore drills, graceful restarts and an external uptime check. Database migrations 0003 to 0012 are additive, and each schema release took an encrypted backup first.
 
-Git preparation occurs in an isolated clone with installed hooks. Publication compares the expected reference atomically and uses the native index lock. An uncertain post-publication result stays reserved for read-only reconciliation. Dedicated operator-owned repositories must not be edited manually during installation.
+Verification for this release: the backend suite ran on SQLite and on PostgreSQL 18 with row-level security; the frontend suite, TypeScript checks, lint and static export passed; Gitleaks, Bandit and Semgrep ran before every commit, and hosted CI also ran dependency audits. New features were checked live over HTTPS, and every deployed source and static file was compared byte for byte with the reviewed local release.
 
-Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote providers and external publishing connectors require additional engineering and authorization. Multi-region failover remains a roadmap gate. Opt-in two-step sign-in and PostgreSQL tenant row-level security are implemented; application authorization, restricted database roles and row policies are the present boundary.
+What this release is not: it does not claim measured capacity for large user numbers, a contractual service level, or readiness for regulated customer data. Those are documented targets with named gates. Account enrollment is operator-managed while legal review of customer-data processing is outstanding.
 
-The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. Scheduled drafts (results still need both approvals) and a GitHub review-branch connector are implemented; further connectors, unattended external actions, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
+How to read this overview: each page states what is implemented and running today, then the target and the evidence still required. The public repository holds the same material in more detail: architecture, API contract, security, privacy, legal readiness, reliability, scalability, performance testing, disaster recovery, operations, roadmap and a requirement-by-requirement readiness record.
 
-The authoritative detailed roadmap is BUILD-PLAN.md, which retains ten phases, five parallel workstreams per phase, deploy/rollback gates and the 57 original acceptance scenarios. Current additional gates and implementation statuses are maintained in that plan. A specified scenario is not a passing test.
+# Page 2 — Workspace and collaboration
 
-Every phase coordinates frontend, backend, agent/integration, infrastructure and quality work. Every phase ships a scoped increment with rollback; exit criteria are verified in the intended environment before that phase is marked complete.
+The authenticated application at /control/ stores everything in the database. A workspace has three roles. Owners manage members, settings and erasure. Developers create tasks, channels and repository work. Clients review content and give the client approval. Invitations are single-use and expire; removing a member revokes their access immediately.
 
-# Page 2 — Frontend and authenticated workspace
+Tasks carry explicit acceptance criteria and a revision number. Changing a task or its criteria makes earlier approvals stale, so a decision always refers to the exact version a person read.
 
-The authenticated control plane uses /api/v1. Its exact machine-readable contract is GET /api/v1/openapi.json. /api/v1/health checks database connectivity and migration head; inference and sandbox qualification are separate readiness checks.
+Conversations: every workspace has a general conversation and named channels. Owners and developers create channels; every member can read and post in them. Any two members can open a private conversation that only those two can see, and it closes if one of them leaves. Replies go one level deep under a message.
 
-Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin writes and missing/stale CSRF tokens are refused. Passwords are Argon2 hashed. Opt-in TOTP two-step sign-in is available to every account. Email ownership verification and self-service password recovery are future work; operators create/recover accounts through a private verified process.
+Mentions: a message can notify up to ten people who can see it. Each person has their own unread list and can mark mentions as read.
 
-Inspect OpenAPI for exact methods, schemas and paths. All writes require session/CSRF validation; object access additionally requires workspace membership and the appropriate role. Repository grants have no self-authorizing HTTP route.
+Files: members upload private files (text, Markdown, CSV, JSON, PDF, PNG and JPEG, up to 10 MB each). Uploads are rejected when the content does not match the type, hides an archive, or, for PDFs, contains scripts or actions (best-effort screening). Files are stored outside the web root, always download as attachments, count against a workspace quota and can be deleted; deleted content is removed within about three days.
 
-The v1 wire contract limits names to 80 characters, titles to 100, ordinary text to 4,000, artifacts to 20,000 and criteria to 20. Passwords require 12–128 characters. Settings own body, list, task/source/run quotas and request budgets. Responses use stable error codes, including 401 authentication, 403 permission/CSRF, 404 inaccessible objects, 409 stale/conflicting work, 422 invalid input, 429 exhausted budget and 503 unavailable readiness. Lists are bounded, not an unbounded historical export API.
+Live updates: the control page receives changes over an authorized event stream backed by a transactional outbox. Membership is re-checked while the stream is open, missed events replay from a cursor, and the page falls back to polling when the stream drops.
 
-Mutations use task revisions and action request keys where supported. Reusing keys cannot create duplicate consequential actions. Following a timeout, inspect the recorded run/delivery before retrying. Breaking wire-contract changes require a new API version and migration notes.
+Schedules: a recurring draft runs at a chosen local time and weekdays, in a validated IANA time zone, with correct daylight-saving handling. Each time slot produces at most one draft, overlapping runs are skipped and missed slots are caught up only within a bounded window. A scheduled draft faces the same quotas and permission checks as one started by a person, and its result still needs both approvals.
 
-The authenticated /control/ workspace uses an essential opaque HttpOnly session cookie. Production enables Secure, SameSite=Lax and a host-prefixed cookie scoped to /. The default session duration is 24 hours; login rotates the session and logout revokes it. An anonymous session is used to establish CSRF protection before login. Cookie values are not readable by JavaScript.
-
-The browser receives a CSRF token to authorize same-origin mutations. Account changes clear private UI state; delayed responses cannot install another account's workspace state. Private responses use no-store. /workspace/ interaction state lives only in the current tab and resets on reload.
+The separate /workspace/ interface is browser-local: its state stays in the current tab and resets on reload.
 
 # Page 3 — System architecture and boundaries
 
-The release combines a static Next.js frontend with a same-origin FastAPI control plane, PostgreSQL ledger, separate durable worker, local Ollama inference and rootless gVisor execution. The web process never executes submitted code. /control/ uses authenticated persisted records. /workspace/ maintains separate browser-tab-local interaction state, cleared on reload.
+The system has five parts on one existing host, each isolated as its own project service with dedicated users, storage, private listeners and resource limits.
 
-PostgreSQL owns run claims, leases, attempts, artifacts, approvals, audit events, delivery intents and receipts. Model calls occur outside database transactions. Fencing and revision checks prevent stale workers from publishing. Workspace stop, source/member revocation and repository grant changes serialize with publication. An acknowledged change prevents subsequent publication or waits for the bounded in-flight operation.
+1. A static Next.js frontend, served over HTTPS behind Cloudflare.
+2. A same-origin FastAPI control plane at /api/v1. It never executes submitted code.
+3. PostgreSQL 18, the single source of truth for accounts, workspaces, tasks, runs, artifacts, approvals, audit events, delivery intents and receipts.
+4. A separately supervised worker that claims runs with leases and fencing, calls the local model outside database transactions and starts protected test execution.
+5. Local model inference and rootless gVisor sandboxes, reachable only from the host.
 
-Git preparation occurs in an isolated clone with installed hooks. Publication compares the expected reference atomically and uses the native index lock. An uncertain post-publication result stays reserved for read-only reconciliation. Dedicated operator-owned repositories must not be edited manually during installation.
+Durability: run claims, attempts and leases live in the database, so work survives restarts. Fencing tokens and revision checks stop a stale worker from publishing after another has taken over. Workspace stop, member and source revocation, and repository grant changes take the same database lock as publication, so a change either lands before a new Git write and blocks it, or waits for the bounded in-flight operation to finish.
 
-Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote providers and external publishing connectors require additional engineering and authorization. Multi-region failover remains a roadmap gate. Opt-in two-step sign-in and PostgreSQL tenant row-level security are implemented; application authorization, restricted database roles and row policies are the present boundary.
+Events: writes that should notify browsers add an outbox row in the same transaction. The event stream reads that outbox under row-level security, so events reach only members of that workspace. An event carries only a resource kind and a cursor, never content: members can see that some activity happened, including in a private conversation, but not what.
 
-# Page 4 — Identity, permissions and data
+Contract: the exact machine-readable API is published at /api/v1/openapi.json, and a snapshot is enforced in tests so an accidental breaking change fails the build. Breaking changes require a new API version. /api/v1/health checks database connectivity and the migration head; model and sandbox readiness are checked separately.
 
-Opaque server-side sessions, Argon2 password hashing, secure production cookies, session rotation/revocation, exact Origin and CSRF checks protect API mutations. Workspace membership and role authorization precede protected object access. Private API responses use Cache-Control: no-store; public caches must never store account or workspace responses.
+Isolation on shared infrastructure: the project runs beside unrelated services on the same host without sharing their users, databases or listeners. Deployment releases are versioned directories with a manifest, so the previous release stays available for rollback.
 
-Task revisions and artifact hashes bind approvals to exact content. Two distinct authorized accounts approve client and developer decisions. Repository execution requires an operator-created workspace/target/profile grant. Revoked members, sources, grants and stopped workspaces cannot authorize later publication. Agent instructions and retrieved documents never grant permissions.
+Deliberate non-choices: Kubernetes, microservices and Redis are not selected for this release. Multiple processes on one host do not make this a microservice system, and the documentation does not claim otherwise. These remain options to be justified by measured need.
 
-The web service has no code execution route. Workers use pinned local model digests, structured responses, bounded correction rounds and separate review contexts. Protected test answers remain outside the model and guest. Rootless gVisor uses a read-only minimal rootfs, no guest network, no host credentials, fresh case processes and CPU/memory/process/output/time limits. Candidate output is untrusted data.
+# Page 4 — Identity, sessions and tenant isolation
 
-Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available. Application accounts can turn on TOTP two-step sign-in; requiring it for workspace owners is a setting.
+Accounts use Argon2 password hashing and passwords of 12 to 128 characters. Sessions are opaque server-side records referenced by an HttpOnly cookie: in production it is Secure, SameSite=Lax and host-prefixed. Sign-in rotates the session, sign-out revokes it and the default lifetime is 24 hours. JavaScript cannot read the cookie, and it never appears in URLs or browser storage.
 
-Application-level authorization is implemented. PostgreSQL row-level security (migration 0004) is a second layer under the application's membership checks: the restricted runtime role sees and writes workspace rows only for workspaces the signed-in user belongs to, using a transaction-local user id that is reset on every pooled connection. The worker, operator commands and the invitation lookup run in an explicit system scope. Limits: RLS guards against a missed application filter, not SQL injection or a compromised system-scope process; the users, sessions and recovery-code tables are account-scoped, not tenant-scoped; and policies do not check that cross-references inside one row point to the same workspace. Disk/volume encryption, independent penetration testing, supply-chain attestation, automated privacy erasure and continuous capacity testing require deployment-specific qualification. No scanner result establishes blanket security certification.
+Every write must come from the exact configured origin and carry a valid CSRF token, including writes with no request body. Private responses are marked no-store so shared caches never keep account or workspace data. A per-session request budget limits abuse behind the reverse proxy.
 
-Use the private reporting route in SECURITY.md. Do not post credentials, personal information or exploit details in public issues. Assess impact, contain/revoke affected access, preserve redacted evidence, patch, verify and publish an appropriate advisory. Keep incident chronology and corrective actions.
+Two-step sign-in: any account can turn on TOTP. Setup asks for the password, shows a QR code (or a typed key) and confirms a six-digit code before saving. Ten single-use recovery codes are shown once. After ten consecutive wrong codes, authenticator codes are refused until a recovery code succeeds or the operator resets two-step sign-in. Secrets are stored encrypted and can be re-encrypted after a key rotation. A setting can require two-step sign-in for workspace owners; it will be switched on after the owner account enrolls.
 
-References: OWASP session management, multi-tenant security, gVisor production guide.
+Session list: each person can see every browser signed in to their account, with a start time and a short browser label, and end any other session.
 
-# Page 5 — Agents, review and human authority
+Authorization: workspace membership and role are checked before every protected read or write. Objects outside a person's workspaces return the same response as objects that do not exist.
 
-The frontend and authenticated control plane implement two bounded core workflows:
+Row-level security: PostgreSQL row policies cover all 22 workspace tables as a second layer beneath the application's checks. The restricted runtime role sees and writes rows only for workspaces the signed-in person belongs to, through a transaction-local identity that is reset on every pooled connection. The runtime role cannot bypass these policies, create schema objects or own tables; migrations use a separate role. The worker and operator commands run in an explicit, audited system scope.
 
-These workflows do not establish completion of the ten-phase production roadmap. Unrestricted language/build environments, remote deployment connectors, production tenancy qualification, cloud surfaces and capacity/recovery targets remain separate gates.
+Limits stated plainly: row-level security guards against a missed application filter, not against SQL injection or a compromised system-scope process. Account, session and recovery-code tables are scoped to the account rather than to a workspace.
 
-Install the pinned backend requirements into an isolated Python 3.12 environment. Copy the backend settings from .env.example into backend/.env, supply a fresh session secret and choose a database URL. Keep the real values in the ignored recovery file. SQLite remains supported for development. PostgreSQL is exercised by the full backend suite and the actual local qualification. Use separate migration and runtime roles: runtime connections reject superuser, BYPASSRLS, schema-create and table-owning privileges. The migration URL is used only by the explicit migration command. PostgreSQL RLS policies and production operational qualification remain separate roadmap work; restricted roles do not by themselves provide tenant RLS.
+# Page 5 — AI agents, review and human authority
 
-Build the frontend with the configured public origin and set SH_FRONTEND_DIRECTORY to the resulting static export. From backend/:
+Two bounded workflows are implemented and running:
 
-Open /control/ on SH_PUBLIC_ORIGIN. Register the developer account, create a workspace and invite a separate client account. Add explicit criteria before starting a task. Read the exact artifact before approving. /workspace/ remains the browser-local workspace interface.
+1. Drafting: a task, selected source documents and acceptance criteria produce a cited draft from a pinned local model. A separate Reviewer context checks it against the criteria. The client approves the content, then a developer independently approves the release, and the delivery is recorded.
+2. Coding: within an operator-granted Python repository scope, the model proposes a multi-file change, protected tests run in an isolated sandbox, a separate review follows, both humans approve, and the exact approved bytes are committed.
 
-The control UI checks session identity around private refresh batches and hides private state before rechecking a newly activated tab. This handles a shared browser cookie changing in another tab. Keep the configured session request budget compatible with the configured polling frequency; a regression checks the defaults. Identity changes invalidate delayed responses and clear invitation, artifact, CSRF and workspace state.
+Authority stays with people. Agent instructions, retrieved documents and model output never grant permissions. Repository execution needs an operator-created grant tying a workspace, a target and a test profile together; there is no HTTP route that lets a workspace grant itself access. Approvals bind to an exact artifact hash and task revision, and the same person cannot give both approvals.
 
-Release authorization and acknowledged workspace stops, member/source revocations and host repository-grant changes share a database transaction lock. A control change either completes before a new Git write and blocks it, or acknowledges after the bounded in-flight Git operation ends. External inference still runs outside transactions. Verification errors after an accepted Git commit retain an uncertain receipt and the task reservation until read-only reconciliation proves the outcome.
+Model handling: model versions are pinned by digest. Responses must match a structured format, with a bounded number of correction rounds. Model calls run outside database transactions, so a slow model cannot hold locks. Source citations are checked against the documents actually selected.
 
-Fixture practice runs remain available and deliver an internal artifact. They no longer implicitly receive a globally configured repository release target.
+Source documents are immutable snapshots with content hashes. Revoking a source stops it being used by later runs. Owners can also erase a source permanently: its name, text and hash are removed from the source, from the inputs of every run that used it, and from those runs' drafts, summaries and review notes. Approved results that relied on it stay in the workspace but can no longer be delivered.
 
-# Page 6 — Protected code execution and Git delivery
+Help assistant: a read-only assistant for public help and signed-in guidance is built, with AI disclosure, stop and reset controls, keyboard support, rate and size limits and a contact route when it cannot answer. It runs on the local model and stores no conversation on the server. It is switched off in production because the local model scored 0.25 on the evaluation tasks against a required 0.9. It will be enabled only after a model passes both the development set and the frozen held-out set.
 
-The frontend and authenticated control plane implement two bounded core workflows:
+No paid or cloud inference endpoint receives workspace content in this release.
 
-These workflows do not establish completion of the ten-phase production roadmap. Unrestricted language/build environments, remote deployment connectors, production tenancy qualification, cloud surfaces and capacity/recovery targets remain separate gates.
+# Page 6 — Protected code execution and delivery
 
-Install the pinned backend requirements into an isolated Python 3.12 environment. Copy the backend settings from .env.example into backend/.env, supply a fresh session secret and choose a database URL. Keep the real values in the ignored recovery file. SQLite remains supported for development. PostgreSQL is exercised by the full backend suite and the actual local qualification. Use separate migration and runtime roles: runtime connections reject superuser, BYPASSRLS, schema-create and table-owning privileges. The migration URL is used only by the explicit migration command. PostgreSQL RLS policies and production operational qualification remain separate roadmap work; restricted roles do not by themselves provide tenant RLS.
+The web process has no code execution route. Candidate code runs only through the worker, inside rootless gVisor with a read-only minimal root filesystem, no guest network, no host credentials, a fresh process per test case, and limits on CPU, memory, process count, output size and time. Protected test answers stay outside both the model and the sandbox, so a candidate cannot read the expected results.
 
-Build the frontend with the configured public origin and set SH_FRONTEND_DIRECTORY to the resulting static export. From backend/:
+The runner checks the entry point and the import graph of the candidate, so a change cannot satisfy tests by importing a cached or shadowed module instead of its own code. Package-relative imports are supported and tested inside the real sandbox.
 
-Open /control/ on SH_PUBLIC_ORIGIN. Register the developer account, create a workspace and invite a separate client account. Add explicit criteria before starting a task. Read the exact artifact before approving. /workspace/ remains the browser-local workspace interface.
+Git delivery: preparation happens in an isolated clone with the repository's commit hooks installed. Publication compares the expected branch head atomically and uses Git's own index lock, so it cannot overwrite work that arrived after approval. If the process is interrupted after the commit may have been accepted, the result is recorded as uncertain and the task stays reserved until a read-only reconciliation proves what happened. It is never blindly retried.
 
-The control UI checks session identity around private refresh batches and hides private state before rechecking a newly activated tab. This handles a shared browser cookie changing in another tab. Keep the configured session request budget compatible with the configured polling frequency; a regression checks the defaults. Identity changes invalidate delayed responses and clear invitation, artifact, CSRF and workspace state.
+GitHub delivery: for an operator-granted GitHub target, an approved change becomes a new review branch and a pull request; the target branch itself is never written. The connector uses a fine-grained token limited to the approved repositories and to contents and pull requests. The token is never sent to models, logs or receipts. GitHub webhooks are verified by signature and de-duplicated by delivery id, then update the recorded review state.
 
-Release authorization and acknowledged workspace stops, member/source revocations and host repository-grant changes share a database transaction lock. A control change either completes before a new Git write and blocks it, or acknowledges after the bounded in-flight Git operation ends. External inference still runs outside transactions. Verification errors after an accepted Git commit retain an uncertain receipt and the task reservation until read-only reconciliation proves the outcome.
+Delivery reports: each delivery produces a downloadable report linking the task revision, artifact hash, approvals, test results and receipt.
 
-Fixture practice runs remain available and deliver an internal artifact. They no longer implicitly receive a globally configured repository release target.
+Not included: general shell access, arbitrary languages or build systems, automatic deployment to customer infrastructure, and unattended external actions. Each would need its own threat review, permissions model and acceptance tests before it could be added.
 
-# Page 7 — Security and vulnerability response
+# Page 7 — Security controls and vulnerability response
 
-Opaque server-side sessions, Argon2 password hashing, secure production cookies, session rotation/revocation, exact Origin and CSRF checks protect API mutations. Workspace membership and role authorization precede protected object access. Private API responses use Cache-Control: no-store; public caches must never store account or workspace responses.
+Controls in place: least-privilege service accounts and database roles; private database and inference listeners; no exposure of PostgreSQL, the model server, container sockets or runner state to the Internet; maintained TLS; bounded and redacted logs; runtime secrets kept outside source, browser bundles, logs and command arguments.
 
-Task revisions and artifact hashes bind approvals to exact content. Two distinct authorized accounts approve client and developer decisions. Repository execution requires an operator-created workspace/target/profile grant. Revoked members, sources, grants and stopped workspaces cannot authorize later publication. Agent instructions and retrieved documents never grant permissions.
+Main threats and responses:
+- Stolen or replayed sessions: HttpOnly host-prefixed cookies, rotation at sign-in, revocation, a visible session list and optional two-step sign-in.
+- Cross-site requests: exact origin checks and CSRF tokens on every write.
+- Cross-tenant access: role checks on every request plus database row-level security.
+- Prompt injection through documents or messages: model output is treated as untrusted data and never grants permissions; humans approve exact content.
+- Malicious code from a model: sandboxed execution with no network or credentials, and protected tests the candidate cannot read.
+- Malicious uploads: type allowlist, content checks, archive and PDF action rejection, quotas and attachment-only downloads.
+- Connector misuse: narrowly scoped token, signed webhooks, never writing the target branch.
+- Lost or stale decisions: revision and hash binding, idempotency keys and stale-approval rejection.
 
-The web service has no code execution route. Workers use pinned local model digests, structured responses, bounded correction rounds and separate review contexts. Protected test answers remain outside the model and guest. Rootless gVisor uses a read-only minimal rootfs, no guest network, no host credentials, fresh case processes and CPU/memory/process/output/time limits. Candidate output is untrusted data.
+Supply chain: dependencies are pinned. Gitleaks secret scanning, Bandit and Semgrep run locally before every commit and again in hosted CI, which also runs dependency audits. These scans reduce risk; they do not certify the application as secure.
 
-Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available. Application accounts can turn on TOTP two-step sign-in; requiring it for workspace owners is a setting.
+Not yet done: independent penetration testing, container and infrastructure vulnerability reports with SBOMs, signed build provenance and qualified disk encryption. They are listed as open items in the readiness record.
 
-Application-level authorization is implemented. PostgreSQL row-level security (migration 0004) is a second layer under the application's membership checks: the restricted runtime role sees and writes workspace rows only for workspaces the signed-in user belongs to, using a transaction-local user id that is reset on every pooled connection. The worker, operator commands and the invitation lookup run in an explicit system scope. Limits: RLS guards against a missed application filter, not SQL injection or a compromised system-scope process; the users, sessions and recovery-code tables are account-scoped, not tenant-scoped; and policies do not check that cross-references inside one row point to the same workspace. Disk/volume encryption, independent penetration testing, supply-chain attestation, automated privacy erasure and continuous capacity testing require deployment-specific qualification. No scanner result establishes blanket security certification.
+Reporting a vulnerability: use the private route in SECURITY.md, never a public issue. Reports are assessed for impact, affected access is contained or revoked, redacted evidence is preserved, a fix is verified and an advisory is published where appropriate.
 
-Use the private reporting route in SECURITY.md. Do not post credentials, personal information or exploit details in public issues. Assess impact, contain/revoke affected access, preserve redacted evidence, patch, verify and publish an appropriate advisory. Keep incident chronology and corrective actions.
+References: OWASP Session Management and Multi-Tenant Security cheat sheets; gVisor production guidance.
 
-References: OWASP session management, multi-tenant security, gVisor production guide.
+# Page 8 — Privacy, data control and legal readiness
 
-# Page 8 — Privacy and legal readiness
+What is processed: account name, email, password hash and sessions; memberships, tasks, messages, mentions and conversation records; selected source documents and run artifacts; uploaded files; schedules; approval, audit and delivery receipts; erasure records; and technical request metadata for security and diagnostics. Help-assistant questions are answered on the host and not stored.
 
-Last reviewed: 2026-10-18.
+Where it goes: the application database and file storage on the operator's host. The local model receives selected task context on that same host; no paid or cloud AI service receives it. When an operator has granted a GitHub target and both approvals are recorded, the approved change is sent to GitHub. The hosted website uses its existing hosting provider and Cloudflare for delivery and security. There are no advertising or behavioral analytics trackers.
 
-SynqHarbor AI provides a public website and an operator-managed authenticated workspace. The maintainer is Zahidul Islam. Self-hosting operators determine their own deployment purposes and must publish the applicable operator contact and processing schedule before accepting customer personal data.
+Data control: owners can permanently erase a knowledge source, including its copies inside run records. Each erasure is logged outside the database, copied with the nightly backup, and replayed after any restore before the service reopens. Encrypted backups keep erased text until they expire. Deleted files are removed within about three days; encrypted backup copies remain until backup retention expires. Erasure of messages, uploaded files and whole accounts on request is an operator procedure, not yet self-service.
 
-Passwords are hashed; plaintext passwords are not stored by the application. Source documents and candidate code can contain personal information, so users must provide only authorized, necessary content. The local model adapter sends no context to a paid/cloud inference endpoint. Model downloads and software updates contact their registries separately from task inference.
+Rights: requests for access, correction, export or deletion go through a private channel to the maintainer. The requester is verified before any data is disclosed.
 
-The hosted website uses existing Contabo hosting and Cloudflare network delivery/security. GitHub hosts public source and feedback. Following third-party links uses those services under their own policies. Do not submit confidential or personal data in public issues.
+Legal readiness: the documentation maps the assessments an operator must complete before accepting customer personal data. In the EU and EEA, that means GDPR controller and processor roles, lawful basis, minimization, retention, processor agreements, international transfers, incident duties and whether a DPIA is needed, plus the EU AI Act's provider and deployer duties. In the United States, it covers FTC consumer-protection duties, state privacy and breach laws, children's data where relevant, and HIPAA only for covered processing of health information. A formal legal review of this deployment is scheduled before any customer data is accepted.
 
-Configured sessions/invitations expire after 24h by default. Operators control account/workspace retention, access and backup expiry. SH_RETENTION_DAYS expresses policy configuration; automatic deletion of all workspace records is not implemented. Operators must enforce and document deletion/retention operationally, including audit/legal holds and backup expiry. Technical log rotation currently bounds volume; a fixed age-based retention guarantee requires deployment verification.
+This page describes applicability and controls; it is not legal advice and does not certify compliance.
 
-Arrange a private channel through the maintainer profile for access, correction, export, deletion or privacy concerns. Verify the requester before disclosing data. Applicable rights, lawful basis, retention periods, processing locations and international transfers depend on the actual operator/customer arrangement. Do not enter regulated or sensitive customer data until that schedule and the required agreements/controls have been qualified.
-
-See data processing, legal readiness and cookies. No advertising or behavioral analytics trackers are installed.
-
-This guide identifies applicability and implementation work for an operator; it does not replace legal advice or certify a deployment. Determine the business/operator role, markets, user ages/locations, data categories, sector, vendors, regions and intended AI use before deciding which obligations apply.
-
-Official sources: EDPB, European Commission AI Act guidance, FTC data protection, HHS cloud guidance.
+Official sources: EDPB guidance for small businesses; European Commission AI Act guidance; FTC data protection guidance; HHS cloud computing guidance.
 
 # Page 9 — Reliability and the 99% objective
 
-The initial service objective is 99% availability over a rolling 30-day window. A time-based 99% objective permits 7 hours 12 minutes of unavailable time in 30 days. It is an operating target; a contractual SLA requires an explicit agreement and remedy terms.
+Target: 99% availability over a rolling 30-day window. That allows 7 hours 12 minutes of unavailable time in 30 days. It is an operating target, not a contractual SLA; a contract would need explicit terms and remedies.
 
-Measure the public website, authenticated API and asynchronous work separately. Website probes must check expected content over public HTTPS. API probes check readiness and a controlled authenticated read. Track valid-request success, p50/p95/p99 latency, database pool saturation, queue depth/oldest age, worker heartbeat, lease recovery and delivery reconciliation.
+How it is measured: the website, the authenticated API and background work are measured separately. Availability is good eligible events divided by all eligible events, or good probe intervals divided by all scheduled intervals; the two are never mixed. Timeouts, server errors and legitimate in-limit rejections count as failures. Planned maintenance counts against the objective. Gaps in monitoring are reported as unknown, never assumed to be uptime.
 
-Define availability as good eligible events / all eligible events for request-based measurement, or good probe intervals / all scheduled intervals for time-based measurement. Do not interchange these denominators. Include eligible timeouts, 5xx and legitimate in-envelope 429s as failures. Exclude intentionally invalid/unauthorized requests consistently. Count planned maintenance against the initial objective; document any later contract-specific treatment. Report monitoring gaps as unknown coverage, never assumed uptime.
+In place today:
+- An external check, run by a scheduled GitHub Actions job every 15 minutes, requests the website and /api/v1/health with retries and GitHub emails the maintainer when a run fails.
+- The health endpoint checks database connectivity and the migration head.
+- Services restart automatically, and the API waits up to 15 seconds for open live connections before stopping; live connections still open after that are closed and reconnect automatically.
+- Nightly encrypted backups and scheduled restore drills.
 
-Review the rolling window at least weekly. Alert on sustained outage and fast/slow error-budget burn using independent probes where available. When the budget is exhausted, prioritize reliability fixes, reduce risky releases and require recovery evidence before resuming changes. Record detection, impact, mitigation, restoration and corrective actions for incidents. Publish customer-relevant status without sensitive infrastructure details.
+Error budget policy: review the rolling window at least weekly. Alert on sustained outage and on fast or slow budget burn. When the budget is exhausted, reliability work comes first, risky releases pause, and recovery evidence is required before normal changes resume. Every incident records detection, impact, mitigation, restoration and corrective actions.
 
-The initial shared-host architecture has single-host/database dependency risk. Process restart and backups reduce recovery time but do not provide multi-zone failover. Local AI job latency has a separate queue/completion objective and must not make an otherwise healthy API appear ready for unlimited submissions.
+Known limits: the current architecture has one host and one database, so a host failure is an outage until restoration. Recovery objectives today are RPO of 24 hours or less and RTO of 8 hours or less. A full 30-day availability figure has not yet been measured, so 99% is stated as a target only.
 
-Initial proposed recovery objectives are RPO ≤24h and RTO ≤8h. Production timings and actual retained backup intervals must be recorded before claiming achieved recovery. A future multi-zone 99.9% objective allows 43m12s in 30 days and requires tested failover, dependency redundancy and funded operations.
+Next stage: a multi-zone 99.9% objective (43 minutes 12 seconds per 30 days) with tested failover, redundant dependencies and funded operations, entered only after the 99% objective is met in measurement.
 
-Reference: Google SRE: implementing SLOs, error-budget policy.
+References: Google SRE workbook, implementing SLOs and error-budget policy.
 
 # Page 10 — Scaling toward 1M+ simultaneous users
 
-One million simultaneous users is the future design envelope. Connected users, actively interacting users, API requests and running AI jobs consume different resources. The present single-host release has no measured million-user capacity.
+Target: an architecture that can serve more than one million simultaneously connected users. Connected users, active users, API requests and running AI jobs use different resources, so each is planned separately.
 
-These are planning assumptions. Validate read/write mix, tenant skew, payload distribution, data size, cache hit ratio, event fan-out, geographic latency and burst duration before sizing. The current control UI polls every three seconds and rechecks identity around private batches; at one million tabs this is unsuitable. Replace polling with authorized push/invalidation, cursor-based deltas, jitter and backoff before that stage. Preserve account-switch privacy guarantees.
+Planning envelope:
+- 1,000,000 connected sessions, 10% actively interacting.
+- 0.2 requests per second per active user: 20,000 requests per second sustained, and a 40,000 per second burst to qualify.
+- Interactive latency target: p95 at or below 500 ms and p99 at or below 1,500 ms, with an error ratio at or below 1%.
+- AI work as a separate budget: if 1% of users submit one job per hour, about 2.8 jobs per second arrive; at a 180-second mean duration that is about 500 concurrent jobs.
 
-A stage is entered only after its previous workload envelope meets latency, error, correctness and recovery criteria. Add partitioning or read replicas only when measured query and write patterns justify them. Avoid giving every browser a database connection. PostgreSQL pools need a host-wide connection budget across all replicas and workers.
+Baseline today: one host. A bounded load test of 10 requests per second for 60 seconds against public pages and health returned 0 errors, with p95 between 357 and 441 ms. That measures this host at that moment; it is not a user capacity figure.
 
-Use durable admission queues, per-tenant concurrency/token budgets, queue deadlines, cancellation and backpressure. Size local inference from measured tokens/second, prompt/context length, output length, model memory and review multiplier. Size sandbox workers from measured case runtime and resource envelopes. Approximate required busy inference slots as admitted jobs/second × measured service seconds/job, then add bounded utilization and redundancy headroom. No useful GPU count or monthly price can be asserted without that workload and hardware benchmark.
+Stages, each entered only after the previous one meets its latency, error, correctness and recovery criteria:
+- 500 to 1,000 users: measure the real active fraction; bounded pools, admission control, queue age and restore drills.
+- 10,000: stateless API replicas, shared durable state, connection pooling, indexed queries, tenant quotas and a dedicated event gateway.
+- 100,000: regional cells, tenant-aware routing, object storage for large files, caching of public material only, fan-out budgets.
+- 1,000,000+: multiple qualified cells and regions, residency routing, hot-tenant isolation, failover and reconnect-storm drills, and distributed load tests at the chosen mix.
 
-The current local-only model adapter does not become a remote GPU fleet by configuration. Secure distributed inference, workload identity, provider qualification and data-processing agreements need a separately reviewed adapter. Preserve model-digest checks and separate review/approval boundaries while scaling.
+Already built for growth: per-tenant quotas, bounded active runs, queue admission before model work, an outbox-based event stream with replay and per-user connection limits, a bounded database pool and tenant isolation in the database itself.
 
-Serve immutable public assets through a CDN; reserve private API paths from public caching. Apply quotas, request bounds, tenant fairness and queue admission before expensive work. Autoscaling must have an approved maximum, dependency limits and rollback/backpressure behavior. Database saturation, GPU queues, logging/egress costs and third-party quotas are practical blockers. Budget alerts are not spending caps.
+AI capacity: size inference from measured tokens per second, context and output length, model memory and the review multiplier. No GPU count or monthly price is claimed without that measurement. Moving beyond local inference needs a separately reviewed adapter, data-processing agreements and preserved approval boundaries.
 
-References: PostgreSQL connection resources, FastAPI deployment concepts.
+Cost control: autoscaling needs an approved maximum. Budget alerts are not spending caps. Large load tests need their own approved environment and budget.
 
-# Page 11 — Operations and recovery
+# Page 11 — Operations, backups and recovery
 
-Confirm the target host and available capacity using native inventories. Capture the current live files/configuration, compare with the prior local manifest, and reconcile drift before editing. Build from pinned dependencies with the intended public origin. Run tests, types, lint, dependency/security scans and a fresh-context source review. Render deployment settings centrally; secrets remain in private environment files with restricted permissions.
+Release process: local code is the source of truth. Before each change the live files are captured and compared with the last release manifest; if anything drifted, it is reconciled locally first. Changes are built from pinned dependencies, tested, scanned and reviewed, then deployed as a new versioned release. After deployment, every source, static and configuration file is compared byte for byte with the reviewed local release, and the real user flows are exercised over HTTPS. A successful HTTP response alone is not accepted as proof.
 
-Create a new versioned release and manifest. Provision only the project-specific service account, database identities/storage, local inference and protected runner within approved existing capacity. Migrate using the dedicated migration role; web/worker environments receive only runtime credentials. Validate reverse-proxy/systemd/container settings before activation. Keep database/inference listeners private and public routes on the single HTTPS origin.
+Database changes: migrations are additive and run with a dedicated migration role. Every schema release takes an encrypted backup first, and rollback means restoring that backup rather than blindly downgrading a database that has accepted writes.
 
-Start database/inference, apply migrations, then start the API and worker. Check API schema readiness and actual model/sandbox qualification separately. Validate secure cookies, CSRF/Origin denial, outsider access denial, job completion, protected tests, distinct approvals and Git receipts through HTTPS. Switch the static release and proxy configuration only after preparation succeeds. Compare every deployed source/static/config byte with its local manifest. Preserve unrelated host services.
+Backups:
+- A nightly logical PostgreSQL dump, plus workspace files, encrypted on the host with a public key. The host cannot decrypt its own archives.
+- The erasure log is copied with each archive so erasures can be replayed after a restore.
+- A daily pull copies the archives off the host to storage under the maintainer's control; the decryption key never sits on the host.
+- A scheduled restore drill restores the newest archive into a throwaway, network-isolated database and compares every table's row count with the archive manifest. The latest drill matched 30 tables and 1,156 rows and found the file archive complete.
 
-Monitor HTTPS, eligible errors/latency, pool saturation, queue age, worker liveness, disk/memory, model latency and lease/reconciliation failures. Limit log size, redact credentials/content and define retention. Inspect error-budget burn before risky changes. Record incidents and remediation; public status must not disclose private topology or credentials.
+Restore procedure: stop admissions and declare the recovery point; restore into a new isolated database with separate roles; verify schema, row counts and hashes; check sessions, tenant isolation, sources, artifacts, approvals and receipts; replay the erasure log; inspect any uncertain external actions; then restart services, exercise both workflows over HTTPS, and record the achieved RPO and RTO.
 
-Keep the previous release, proxy/service configuration and encrypted database backup. Stop new admissions and let bounded work finish or cancel/reconcile it. Restore the previous frontend/API configuration and restart only project services. Database migrations are additive but schema compatibility must be checked; never blindly downgrade a database with accepted writes. If restoration is required, document lost-write scope against RPO, restore to an isolated database, verify rows/authorization, then reopen. Record actual RTO and final parity.
+Monitored today: the health endpoint and the external uptime check. Disk, memory, queue age, worker liveness and reconciliation failures are checked by the operator at release time. Logs are size-bounded and redacted. Automated metrics, aggregated latency and error dashboards are the next operations step.
 
-# Page 12 — Roadmap, licensing and qualification
+Not yet demonstrated: recovery onto a completely new host after total host loss. Restore drills prove the data can be restored, not that a whole replacement environment can be stood up within the RTO. That drill is on the roadmap.
 
-The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. Scheduled drafts (results still need both approvals) and a GitHub review-branch connector are implemented; further connectors, unattended external actions, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
+# Page 12 — Roadmap, licensing and next gates
 
-The authoritative detailed roadmap is BUILD-PLAN.md, which retains ten phases, five parallel workstreams per phase, deploy/rollback gates and the 57 original acceptance scenarios. Current additional gates and implementation statuses are maintained in that plan. A specified scenario is not a passing test.
+The ten-phase build plan delivers in vertical increments. Every phase coordinates frontend, backend, agent and integration, infrastructure and quality work, and ships with a rollback path. Every phase has a deployed increment; none is marked fully closed while qualification work remains.
 
-Every phase coordinates frontend, backend, agent/integration, infrastructure and quality work. Every phase ships a scoped increment with rollback; exit criteria are verified in the intended environment before that phase is marked complete.
+1. Foundation: delivered: website, API, CI, scanning and versioned deployments. Next: container and IaC reports, SBOMs, signed provenance and clean-host recreation.
+2. Identity and tenancy: delivered: two-step sign-in, session list and row-level security. Next: required owner two-step sign-in and self-service recovery.
+3. Collaboration: delivered: conversations, threads, mentions and live updates. Next: an older-client compatibility matrix.
+4. Artifacts and files: delivered: exact approvals and checked private uploads. Next: isolated rendered artifact views.
+5. Execution: delivered: local AI, separate review, sandboxed tests and the help assistant, which is switched off. Next: a model that passes the assistant evaluation.
+6. Delivery: delivered: Git and GitHub pull-request delivery. Next: customer deployment connectors.
+7. Knowledge and data control: delivered: citations and permanent erasure. Next: product memory with provenance, expiry and correction.
+8. Business workflows: delivered: schedules. Next: content packs, versioned skills and optional MCP.
+9. Operations: delivered: backups, restore drills, graceful restarts and the uptime check. Next: telemetry dashboards, a host-loss drill and staged load tests.
+10. Qualification: delivered: public documentation and readiness verdicts. Next: customer-data legal review, measured 30-day availability and an independent audit.
 
-Read the complete public documentation for exact settings, commands and deployment responsibilities. Acceptance criteria and remaining qualification gates guide each release. Future capacity requires workload assumptions, measured hardware performance, operational controls and approved funding. Source is Apache-2.0; dependencies, model weights and fonts retain their respective licenses. Zahidul Islam maintains this project and its public repository.
+Cloud direction: use AWS, GCP and Azure components within verified free allowances where they fit, and keep heavy local inference and protected execution on the existing host. Any paid growth requires a separate, explicit cost decision; targets in this document are not spending approval.
 
+Licensing: source code is Apache 2.0. Dependencies, model weights, fonts and artwork keep their own licenses, listed in the third-party notices.
 
-Future cloud delivery prioritizes suitable AWS, GCP and Azure components within verified free allowances. The existing authorized host supplies heavy local inference and protected execution. Secure hybrid adapters, account eligibility, dependency costs and separately approved paid growth remain release gates.
+Ownership: Zahidul Islam maintains the project and owns all open work until an operator explicitly accepts handover. The readiness record in the repository lists every requirement as Verified, Unverified, Deferred or Not applicable, with its evidence and consequence.

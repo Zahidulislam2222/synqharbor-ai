@@ -9,34 +9,57 @@ A self-hostable collaboration and controlled AI delivery platform maintained by
 
 ![SynqHarbor harbor artwork](public/media/harbor.webp)
 
-## Core workflows
+## What it does today
 
-- Authenticated workspaces, memberships, messages, tasks and selected source documents.
-- Cited drafting through bounded local AI work and a separate Reviewer context.
-- Operator-approved Python repository proposals, protected multi-file gVisor tests and review evidence.
-- Immutable artifact hashes, distinct client/developer approvals and recorded delivery.
-- Atomic Git publication at the approved base, installed commit hooks and reconciliation after uncertain interruption.
-- PostgreSQL migrations, durable worker claims/leases, revocation/stop controls and downloadable delivery reports.
-- Responsive frontend, self-hosted assets, reduced-motion support and automated quality/security checks.
+Release **0.4.0** (2026-12-10) is deployed on the public site and API. Each item below
+is implemented and running in production. Application behavior is covered by automated
+tests; the off-host backup copy and restore drill run from the maintainer's workstation.
 
-`/control/` uses saved API records. `/workspace/` is a separate browser-local
-interface whose state resets on reload. Account enrollment is operator-managed.
-The bounded execution route supports approved Python profiles and dedicated Git
-repositories. Opt-in two-step sign-in and PostgreSQL tenant row-level security are in place.
-Broader connectors and distributed execution remain explicit
-[roadmap gates](docs/roadmap.md).
+**Collaboration**
 
-A general chatbot for help, navigation and troubleshooting is **not implemented**.
-The current AI capabilities are task-bound drafting and coding workflows; workspace
-messages are a separate feature. The [numbered implementation inventory](docs/implementation-status.md)
-distinguishes existing capabilities, partial work and future features, including
-the assistant requirements mapped into the [build plan](BUILD-PLAN.md).
+- Authenticated workspaces with owner, developer and client roles, invitations, revocation and workspace stop.
+- Tasks with explicit acceptance criteria, revisions and stale-decision protection.
+- Conversations: a general channel, named channels, private two-person conversations and one level of threaded replies.
+- Mentions with a personal unread list.
+- Private workspace files: type/content/size checks on upload, attachment-only downloads, quotas and deletion.
+- Live updates over an authorized event stream, with automatic reconnect and a polling fallback.
 
-The plan also separates [private project memory from product AI memory](BUILD-PLAN.md#memory-layers-and-private-project-records)
-and details the expanded [system-design](BUILD-PLAN.md#rule-23-system-design-obligations)
-and [database-engineering](BUILD-PLAN.md#rule-23-database-engineering-obligations)
-requirements. Product memory, assistant conversations and their lifecycle controls
-remain future work; private development notes are not application features.
+**Controlled AI delivery**
+
+- Cited drafting from selected source documents, using a pinned local model and a separate Reviewer context.
+- Operator-approved Python repository changes, tested in a rootless gVisor sandbox against protected tests.
+- Immutable artifact hashes and two distinct human approvals (client and developer) on the exact same version.
+- Atomic Git publication at the approved base, with reconciliation after an uncertain interruption.
+- GitHub delivery: an approved change becomes a review branch and pull request; signed, deduplicated webhooks report its state. The target branch is never written.
+- Schedules: recurring drafts at a local time and weekdays, exactly once per slot. Every result still needs both approvals.
+
+**Security and data protection**
+
+- Argon2 passwords, opaque HttpOnly sessions, exact-origin and CSRF checks on every write.
+- Opt-in TOTP two-step sign-in with QR setup and single-use recovery codes, plus a list of signed-in sessions that can be ended.
+- PostgreSQL row-level security on all 22 workspace tables, beneath the application's role checks.
+- Permanent source erasure for owners: the text is removed from sources and from every run that used them, and erasures are reapplied after any backup restore. Approved results that used an erased source stay in the workspace but can no longer be delivered.
+- Nightly encrypted database and file backups that the server itself cannot decrypt, an off-host copy and scheduled isolated restore drills.
+- An external uptime check every 15 minutes with email alerts.
+
+A read-only help assistant (public help and signed-in guidance) is built and tested, but it
+stays switched off in production until the local model passes its evaluation threshold.
+See [help assistant](docs/assistant.md).
+
+`/control/` is the authenticated application with saved records. `/workspace/` is a separate
+browser-local interface whose state resets on reload. Account enrollment is operator-managed.
+The [implementation inventory](docs/implementation-status.md) lists every capability with its
+evidence, and the [readiness record](docs/readiness.md) lists what is verified, unverified or
+deferred.
+
+## Status and targets
+
+| Area | Today | Target and next gate |
+|---|---|---|
+| Availability | Single host, health checks, external uptime check, tested restores | 99% over a rolling 30 days, measured before it is stated as achieved ([reliability](docs/reliability.md)) |
+| Scale | One host; a bounded load test (10 requests/s for 60 s) had 0 errors and p95 under 450 ms | 1M+ simultaneous users through staged, measured expansion ([scalability](docs/scalability.md)) |
+| Recovery | Nightly encrypted backups, off-host copy, isolated restore drills | Initial objective RPO ≤24h / RTO ≤8h (not yet measured in a real incident); RPO ≤15 min / RTO ≤1h after WAL/PITR and redundancy ([disaster recovery](docs/disaster-recovery.md)) |
+| Customer data | Operator-managed accounts only | Legal and contractual review before any customer personal data ([legal readiness](docs/legal-readiness.md)) |
 
 ## Run frontend and backend
 

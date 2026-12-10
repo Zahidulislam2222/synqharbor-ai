@@ -1,13 +1,22 @@
 # Changelog
 
-## Updates 2026-12-10 (version string still 0.3.0)
+## 0.4.0 — 2026-12-10
 
+Collects every change deployed since 0.3.0. Database migrations 0003–0012 are additive;
+each schema release took an encrypted backup first.
+
+### 2026-12-10
+
+- Fixed file deletion from the control page: body-less writes now always carry the CSRF token (regression test added).
+- Added an external uptime check every 15 minutes with email alerts on failure.
+- The API now waits up to 15 seconds for open live-update connections before a restart.
+- Refreshed the public documentation, readiness verdicts and technical overview for this release.
 - Added a GitHub delivery connector: an approved delivery for a GitHub target becomes a review branch and a pull request (the target branch is never written); signed, deduplicated webhooks report the review state (migration 0010).
 - Added a "Using your workspace" guide page, also used by the help assistant.
 - Added permanent source erasure for workspace owners: the text is removed from the source, run inputs and run records, and reapplied after any backup restore (migration 0011).
 - Added schedules: recurring draft runs at a local time and weekdays, exactly once per slot, with overlap skipping, bounded catch-up and daylight-saving handling (migration 0012).
 
-## Updates 2026-12-09 (version string still 0.3.0)
+### 2026-12-09
 
 - Added PostgreSQL row-level security on every workspace table (migration 0004) beneath the application's membership checks.
 - Two-step setup now shows a QR code, keeps the same key when the page reloads, offers an explicit "Make a new key", and no longer clears the account panel when you return to the tab.
@@ -20,7 +29,7 @@
 - Added a read-only AI help assistant for visitors and signed-in members (local model, grounded in the public site content and the user's own workspace state). It ships switched off until its evaluation passes.
 - Added daily encrypted database archives that the server cannot decrypt, an off-host copy and a scheduled restore drill; production moved to PostgreSQL 18.7.
 
-## Updates deployed 2026-12-05 (version string still 0.3.0)
+### 2026-12-05
 
 - Added opt-in TOTP two-step sign-in with single-use recovery codes, lockout after repeated wrong codes, and an optional owner enrollment policy.
 - Added operator commands to replace a password, reset two-step sign-in and re-encrypt stored secrets after a session-secret rotation.

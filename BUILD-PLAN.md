@@ -1,7 +1,7 @@
 # SynqHarbor AI Production Build Plan
 
 Planning date: 2026-10-16. Reconciled with the deployed release and updated global
-rules on 2026-10-18. **Release 0.3.0 has a deployed frontend and backend.** Both
+rules on 2026-10-18. **Release 0.4.0 (2026-12-10) has a deployed frontend and backend.** Both
 bounded drafting/review/approval/delivery and Python coding/protected-test/review/
 approved-Git workflows have real HTTPS qualification evidence. All ten broader
 phases remain open; a working subset does not close an entire phase.
@@ -33,9 +33,12 @@ This is a build and release specification. It does not authorize provisioning, s
 
 ## Implemented baseline and phase status
 
-**Evidence baseline:** [v0.3.0 release](https://github.com/Zahidulislam2222/synqharbor-ai/releases/tag/v0.3.0)
-and [successful release CI](https://github.com/Zahidulislam2222/synqharbor-ai/actions/runs/39091849375).
-The recorded release checks include 87 backend cases on both SQLite and PostgreSQL,
+**Evidence baseline:** [v0.4.0 release](https://github.com/Zahidulislam2222/synqharbor-ai/releases/tag/v0.4.0) is current: 194 backend cases on SQLite and 199 on PostgreSQL 18 with row-level
+security, 30 frontend cases and live checks of each new feature (see
+[readiness](docs/readiness.md)). The original
+[v0.3.0 release](https://github.com/Zahidulislam2222/synqharbor-ai/releases/tag/v0.3.0)
+and [its release CI](https://github.com/Zahidulislam2222/synqharbor-ai/actions/runs/39091849375)
+recorded 87 backend cases on both SQLite and PostgreSQL,
 21 frontend cases, nine browser checks across three widths, both real model
 workflows, five protected Python cases and exact approved Git bytes. An encrypted
 production archive restored with all 21 tables matching; the controlled repeat
@@ -47,15 +50,15 @@ rerun by editing this plan, a broad model-quality benchmark or customer traffic.
 | Phase | Implemented and supported by the baseline | Work remaining before full phase closure |
 |---|---|---|
 | 1 Foundation | Multipage website, authenticated control UI/API, typed settings, migrations, CI, versioned deployment and byte parity | Repair/verify automatic edit enforcement and instruction loading; complete threat/control evidence, supply-chain qualification and planned cloud gates |
-| 2 Identity and tenancy | Argon2 passwords, opaque sessions, CSRF, invitations, membership/role checks, session/member revocation, restricted PostgreSQL role | Owner MFA enrollment and policy, self-service account recovery, RLS query-plan check, broader identity qualification and provider gates |
+| 2 Identity and tenancy | Argon2 passwords, opaque sessions, CSRF, invitations, membership/role checks, session/member revocation, restricted PostgreSQL role, TOTP two-step sign-in with an owner-enforcement setting, session list, row-level security on 22 tables | Owner enrollment then enforcement, self-service account recovery, RLS query-plan check, broader identity qualification and provider gates |
 | 3 Collaboration and execution | Persisted workspace messages/tasks/events, criteria, durable worker claims/leases/fencing, bounded retries/cancellation and restart persistence | Full compatibility qualification; outside notifications. Live updates (outbox + authorized SSE, 2026-12-10), rooms/threads/private conversations and in-app mentions are implemented |
-| 4 Artifacts and approvals | Immutable artifact hashes/revisions, authenticated evidence/downloads, separate client/developer decisions, stale-approval refusal and real receipts | General blob/upload quarantine, quotas and adversarial extraction; broader audience/expiry/action-policy cases and isolated rendered artifact views |
+| 4 Artifacts and approvals | Immutable artifact hashes/revisions, authenticated evidence/downloads, separate client/developer decisions, stale-approval refusal and real receipts | Private uploads with type/content checks and quotas are implemented; remaining: broader audience/expiry/action-policy cases and isolated rendered artifact views |
 | 5 AI and sandbox | Pinned local Ollama, separate Builder/Reviewer contexts, bounded correction, protected rootless gVisor Python cases and boundary/cleanup checks | Remote runner enrollment/short-lived grants, general runtime capability UI, held-out quality/latency/OOM qualification and broader languages |
-| 6 Client delivery | Dedicated operator-granted Git scope, exact proposed file map/base, protected tests, distinct approvals, atomic publication and uncertain-outcome reconciliation | GitHub API/webhook connector, independently isolated rendered artifact destination, customer deployment connectors and full destination recovery cases |
-| 7 Knowledge and memory | Selected text/Markdown task snapshots, IDs/hashes/citations and source revocation checks; private developer memory exists separately | Product/assistant memory controls, ingestion/indexing/search, optional evaluated embeddings, ownership/provenance/expiry, correction/deletion/restore and held-out isolation/quality tests |
-| 8 Business workflows | Shared drafting, review, approvals and durable execution primitives are reusable | Accountability/content workflow packs, schedule engine, timezone/DST/overlap handling, versioned skills and qualified optional MCP |
-| 9 Operations | Health checks, bounded logs/events, stop/revoke controls, encrypted off-host archive, isolated restore and restart evidence | Scheduled backups/retention/alerts, correlated metrics/traces/dashboards, failure/load/soak tests, clean-host recreation, handover and ongoing RPO/RTO evidence |
-| 10 Qualification and growth | Scoped operator-managed 0.3.0 release and public security/privacy/legal/scale/recovery documentation | Customer-data legal/contractual controls, broader independent audit, complete applicable acceptance suite, operated SLO, staged scale and any selected advanced capabilities |
+| 6 Client delivery | Dedicated operator-granted Git scope, exact proposed file map/base, protected tests, distinct approvals, atomic publication and uncertain-outcome reconciliation | GitHub review-branch/pull-request connector with signed webhooks is implemented; remaining: independently isolated rendered artifact destination, customer deployment connectors and full destination recovery cases |
+| 7 Knowledge and memory | Selected text/Markdown task snapshots, IDs/hashes/citations and source revocation checks; private developer memory exists separately | Product/assistant memory controls, ingestion/indexing/search, optional evaluated embeddings, ownership/provenance/expiry and correction (permanent source erasure replayed after restore is implemented) and held-out isolation/quality tests |
+| 8 Business workflows | Shared drafting, review, approvals and durable execution primitives are reusable | Schedules with time zone/DST/overlap/catch-up handling are implemented; remaining: accountability/content workflow packs, versioned skills and qualified optional MCP |
+| 9 Operations | Health checks, bounded logs/events, stop/revoke controls, encrypted off-host archive, isolated restore and restart evidence | Nightly encrypted backups, restore drills, graceful restarts and an uptime check (active after merge to the default branch) are implemented; remaining: correlated metrics/traces/dashboards, failure/load/soak tests, clean-host recreation, handover and ongoing RPO/RTO evidence |
+| 10 Qualification and growth | Scoped operator-managed 0.4.0 release and public security/privacy/legal/scale/recovery documentation | Customer-data legal/contractual controls, broader independent audit, complete applicable acceptance suite, operated SLO, staged scale and any selected advanced capabilities |
 
 **Status vocabulary:** Verified means the named check ran for its stated scope;
 Failed means observed behavior misses a criterion; Unverified means required proof
@@ -375,8 +378,8 @@ a mention, a policy file or a green scanner is not an execution pass.
 **Current status:** local AI draft/code generation, selected-source citations,
 separate review, task budgets, stop/revoke controls and exact approved Git actions
 are implemented. These do not establish a general help/navigation/troubleshooting
-assistant. The latter is required by default under Rule 24 and remains Deferred;
-no owner exception is assumed. This planning update implements no assistant subsystem.
+assistant. Public help and signed-in guidance are now implemented and switched off
+until the evaluation passes; operator assistance remains Deferred. No owner exception is assumed.
 
 | Audience | Supported future assistance and maintained knowledge | Permission boundary |
 |---|---|---|
@@ -842,8 +845,8 @@ actions.
 **Current status:** Verified subset; phase open. Health/logs/audit events,
 stop/revoke controls, nightly encrypted backups with isolated restore drills, restart
 persistence and a 15-second graceful shutdown have evidence. A free external uptime check
-emails the owner on failure (active once merged to the default branch). A bounded load
-sample (10 requests/s for 60 s on public pages and health: 0 errors, p95 under 450 ms) is a
+emails the owner on failure (active once merged to the default branch). A bounded
+load test (10 requests/s for 60 s on public pages and health: 0 errors, p95 under 450 ms) is a
 measurement, not capacity qualification. Correlated telemetry, operated SLOs, chaos,
 clean-host recreation and handover remain Deferred/Unverified. Close OPS-07/08, COMPAT-01 and SCALE-01; the 17.27-second isolated
 drill is not host-loss RTO.
@@ -910,7 +913,7 @@ charges; preserve required evidence and do not infer deletion permission from th
 
 ## Phase 10 Production pilot independent audit and v1 handover
 
-**Current status:** Scoped release Verified; full qualification open. Operator-managed 0.3.0
+**Current status:** Scoped release Verified; full qualification open. Operator-managed 0.4.0
 frontend/backend is deployed with release checks, fresh code review and public
 documentation. Customer enrollment, broad legal/contractual readiness, operated
 availability, selected advanced capabilities and large-scale capacity remain unqualified.
@@ -1135,7 +1138,7 @@ Defer arbitrary generated-app hosting, open public signup, untrusted customer-co
 
 ## Planning handoff
 
-Start from the **deployed 0.3.0 baseline and the next implementation order above**.
+Start from the **deployed 0.4.0 baseline and the next implementation order above**.
 Session start, in this order: project rules, the memory handoff note, the tracker,
 then only the phase section in work; verify what they say against source and tests.
 First finish the owner actions O1–O5 in one sitting and the Start row, then

@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     sqlite_timeout: int = 10
     api_prefix: str = "/api/v1"
     api_title: str = "SynqHarbor API"
-    release: str = "0.3.0"
+    release: str = "0.4.0"
     max_body_bytes: int = 65536
     list_limit: int = 100
     max_tasks: int = 1000

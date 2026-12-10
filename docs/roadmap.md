@@ -1,57 +1,52 @@
 # Delivery roadmap
 
-The current release implements the frontend and bounded authenticated drafting/review
-and Python coding/test/approved-Git workflows. Production evidence is recorded per
-release. Scheduled drafts (results still need both approvals) and a GitHub review-branch
-connector are implemented; further connectors, unattended external actions,
-customer-data legal readiness and large-scale capacity remain explicit gates.
-See [core workflows](core-engine.md) and [release acceptance](release-checklist.md).
+Release 0.4.0 (2026-12-10) implements the website, the authenticated collaboration
+application and the bounded drafting/review and Python coding/test/approved-Git
+workflows, with the additions listed in the [changelog](../CHANGELOG.md). Every phase
+below has shipped a deployed increment; no phase is marked fully closed, because each
+still has qualification work listed in the right-hand column. See
+[readiness](readiness.md) for the verdict on every requirement.
 
-The authoritative detailed roadmap is [BUILD-PLAN.md](../BUILD-PLAN.md), reconciled
-on 2026-10-18 with deployed 0.3.0 and re-audited on 2026-12-05 against the current
-engineering rules. It retains ten phases, five workstreams per phase and
-deploy/rollback gates, and now adds an entry checklist to every phase. The original 57
-acceptance scenarios plus fifteen enforcement, design, database, memory, operations,
-legal, scale, assistant, context-document and owner-action gates make
-**72 specified scenarios/gates**.
-These are requirements, not a count of passing tests.
+The authoritative detailed roadmap is [BUILD-PLAN.md](../BUILD-PLAN.md). It retains ten
+phases, five workstreams per phase, deploy/rollback gates and an entry checklist per
+phase. The original 57 acceptance scenarios plus fifteen enforcement, design, database,
+memory, operations, legal, scale, assistant, context-document and owner-action gates
+make **72 specified scenarios/gates**. These are requirements, not a count of passing tests.
 
-| Phase | Implemented portion | Future work before full closure |
+| Phase | Delivered and deployed | Remaining before full closure |
 |---|---|---|
-| 1 Foundation | Website, control API/UI, settings, migrations, CI and deployment | Edit-hook failure/coverage and instruction-loading qualification, full threat/supply-chain evidence, planned clouds |
-| 2 Identity | Sessions, passwords, invitations, role/membership checks, revocation, opt-in TOTP two-step sign-in with QR setup and recovery codes, and PostgreSQL tenant row-level security | Owner enrollment policy rollout, self-service account recovery and broader identity qualification |
-| 3 Collaboration | Persistent messages/tasks/events, durable worker, fencing/retries/cancellation | Rooms/threads/private conversations, authorized push/replay and full compatibility |
-| 4 Artifacts | Immutable versions, authenticated evidence, separate exact approvals and receipts | General upload/blob quarantine/quotas, richer action policy and isolated rendered views |
-| 5 Execution | Pinned local AI, separate review and protected gVisor Python tests | Remote runner pairing, held-out quality/performance qualification and broader runtimes |
-| 6 Delivery | Operator-granted local Git publication with exact-byte and uncertain-outcome checks | GitHub API/webhooks, isolated artifact destination and customer deployment connectors |
-| 7 Knowledge and memory | Selected task-source snapshots/citations; private developer memory exists separately | Assistant/session and selected persistent product-memory controls, ingestion/search, provenance/expiry/correction/deletion/restore and optional evaluated embeddings |
-| 8 Business workflows | Shared execution/drafting/review/approval primitives; schedules for recurring drafts | Accountability/content packs, versioned skills and optional qualified MCP |
-| 9 Operations | Health/logs/events, manual encrypted off-host archive and isolated restore | Scheduled backups/alerts, telemetry/dashboards, load/failure tests, clean-host recovery and handover |
-| 10 Qualification | Scoped operator-managed 0.3.0 release and public documentation | Customer-data legal/contractual gates, broader audit, operated uptime and staged capacity |
+| 1 Foundation | Website, control API/UI, typed settings, migrations, CI, security scanning, versioned deployments with parity checks, PostgreSQL 18 | Container/IaC reports, SBOMs and signed provenance; clean-host recreation |
+| 2 Identity and tenancy | Sessions, invitations, roles, revocation, TOTP two-step sign-in with QR setup and recovery codes, session list, row-level security on all 22 workspace tables | Owner two-step enforcement (after owner enrollment), self-service account recovery |
+| 3 Collaboration | Tasks, messages, channels, private conversations, threads, mentions, live updates with replay | Older-client compatibility matrix |
+| 4 Artifacts and files | Immutable versions, exact approvals, receipts, private file uploads with content checks and quotas | Isolated rendered views of artifacts |
+| 5 Execution | Pinned local AI, separate review, protected gVisor Python tests, help assistant built and switched off | A model that passes the assistant evaluation; broader runtimes and held-out quality/performance sets |
+| 6 Delivery | Local Git publication and GitHub review-branch/pull-request delivery with signed webhooks | Customer deployment connectors |
+| 7 Knowledge and data control | Source snapshots and citations; permanent source erasure replayed after restores | Product AI memory with provenance, expiry and correction; search/embeddings only if evaluation justifies them |
+| 8 Business workflows | Schedules for recurring drafts, exactly once per slot, with both approvals kept | Content packs, versioned skills and optional qualified MCP |
+| 9 Operations | Nightly encrypted backups, off-host copy, restore drills, graceful restarts, external uptime check, bounded load test | Request telemetry and dashboards, host-loss recovery drill, staged capacity tests |
+| 10 Qualification | Public security, privacy, legal, reliability, scale and recovery documentation; readiness verdicts | Customer-data legal review, measured 30-day availability, independent audit |
 
 Rule 24 adds a project-specific assistant across these same phases. Existing
-draft/code agents provide foundations; public help/navigation, signed-in workflow
-guidance and separate operator assistance remain Deferred under ASSIST-01. The
+draft/code agents provide foundations; public help/navigation and signed-in workflow
+guidance are implemented and switched off until evaluation passes; separate operator
+assistance remains Deferred under ASSIST-01. The
 [detailed assistant contract](../BUILD-PLAN.md#project-specific-ai-assistant-requirement)
 defines approved knowledge, authorized live state/tools, exact action confirmations,
 bounded conversation/privacy/cost, truthful human escalation, accessible outage/stop/
 reset behavior and held-out quality/adversarial evaluation before release. A chat
 widget alone does not fulfill the requirement; no owner exception is assumed.
-The [numbered feature inventory](implementation-status.md) checks 40 capabilities
-and separately lists ten unimplemented general-assistant requirements. This audit
-does not add chatbot code or change the deployed release.
+The [numbered feature inventory](implementation-status.md) lists every capability
+and the remaining general-assistant requirements.
 
 The plan now separates [memory layers and private records](../BUILD-PLAN.md#memory-layers-and-private-project-records),
 the [seven system-design obligations](../BUILD-PLAN.md#rule-23-system-design-obligations)
 and [twelve database-engineering obligations](../BUILD-PLAN.md#rule-23-database-engineering-obligations).
-Private project memory exists; product AI memory and assistant conversation remain
-future work. A database ledger is not automatically agent memory, and diagrams or
+Product AI memory remains future work. A database ledger is not automatically agent memory, and diagrams or
 rule headings do not establish executed design/database qualification.
 
-All full phases remain open. The release's eight verified criteria cover its bounded
-scope, not full completion of this table or blanket global-rule compliance. See
-[current evidence and limits](readiness.md). Fix enforcement/loading first; complete
-identity/operations/legal gates before customer or unattended use; enable remaining
+Verified criteria cover each release's bounded scope, not full completion of this
+table. See [current evidence and limits](readiness.md). Complete identity, operations
+and legal gates before customer or unattended use; enable remaining
 features only after their dependencies and acceptance checks pass. Zahidul Islam
 owns open work until an operator explicitly accepts handover. Capacity work precedes
 admission increases or service commitments; 1M+ simultaneous sessions and 99% uptime

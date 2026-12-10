@@ -1,7 +1,8 @@
 # Implemented capabilities and remaining work
 
-Audited 2026-10-18 against the current application source, tracked tests, recorded
-0.3.0 release evidence and a fresh read of the public deployed OpenAPI contract.
+First audited 2026-10-18 against application source, tracked tests, recorded 0.3.0
+release evidence and the public deployed OpenAPI contract; rows updated through
+release 0.4.0 (2026-12-10).
 This is a feature inventory, not a new passing-test count or full readiness verdict.
 
 **A read-only help assistant is implemented and ships switched off** (2026-12-09,
@@ -12,7 +13,7 @@ until then it is Unverified for answer quality and latency. Task agents and
 workspace messages remain separate capabilities.
 
 **Implemented** below means the named bounded capability exists in source and has
-recorded 0.3.0 qualification, unless its narrower evidence is stated. **Partial**
+recorded release qualification, unless its narrower evidence is stated. **Partial**
 means only the described subset exists. **Future** means not implemented in the
 claimed scope. **Unverified** means required proof is absent. **Not selected** is
 a deliberate current architecture choice, not a failed implementation.
@@ -45,13 +46,13 @@ a deliberate current architecture choice, not a failed implementation.
 | 22 | Distinct client and developer approvals | Implemented, bound to exact versions/hashes with stale rejection; [approval tests](../backend/tests/test_platform.py) | Full proposed expiry/audience/action policy matrix; phase 4 |
 | 23 | Exact local Git publication and receipts | Implemented for dedicated operator-owned targets; [release logic](../backend/app/releases.py), [Git tests](../backend/tests/test_git_release.py), recorded exact approved bytes | General remote deployment is not included; phase 6 |
 | 24 | Uncertain-action reconciliation and reports | Implemented for current delivery route; [delivery API](../backend/app/brain_api.py), [release tests](../backend/tests/test_releases.py) | New destinations need their own idempotency/recovery evidence; phase 6 |
-| 25 | GitHub API/webhooks, rendered artifact host and customer deployment connectors | GitHub review-branch and pull-request delivery with signed, deduplicated webhooks implemented and tested (migration 0010); rendered artifact host and customer deployment connectors remain future | Production run against the disposable test repository; separate-origin views and deployment targets in phase 6 |
+| 25 | GitHub API/webhooks, rendered artifact host and customer deployment connectors | GitHub review-branch and pull-request delivery with signed, deduplicated webhooks implemented and tested (migration 0010); rendered artifact host and customer deployment connectors remain future | Separate-origin views and deployment targets in phase 6 |
 | 26 | Text/Markdown sources and citations | Implemented selected immutable snapshots with hashes and revocation checks; [source routes](../backend/app/operations.py), [tests](../backend/tests/test_operations.py) | Search/ingestion lifecycle below remains future; phase 7 |
 | 27 | Retrieval/RAG, indexed knowledge and persistent AI memory | Future beyond selected source context; owners can permanently erase a source, including its copies in run records, reapplied after restores ([API](api.md#source-erasure)) | Permission-aware ingestion/search, optional evaluated vectors, deletion/retention and holdouts; phase 7 |
 | 28 | General chatbot/project-help AI assistant | Partial: read-only public help and signed-in guidance implemented and tested with a stand-in model; off in production until the held-out evaluation passes. Operator guidance is Future | Public help, signed-in guidance, operator assessment and ASSIST-01; phases 1–10 |
 | 29 | Business workflow packs, schedules and skills | Schedules implemented: recurring drafts per IANA zone with DST, overlap, bounded catch-up and exactly-once rules ([API](api.md#schedules)); workflow packs and skills are Future | Accountability/content packs, DST/missed/overlap/retry rules and versioned skills; phase 8 |
 | 30 | MCP/native agent integrations | Future; no qualified adapter claimed by this release | Scope/authentication/tool contracts and real-flow tests if selected; phase 8 |
-| 31 | Frontend/backend deployment | Implemented for operator-managed 0.3.0; recorded source/artifact/live parity and [release checks](release-checklist.md) | Every later hosted change needs new drift/rollback/flow/parity evidence; phases 1, 9, 10 |
+| 31 | Frontend/backend deployment | Implemented; releases 0.3.0 and 0.4.0 deployed with recorded drift checks, migrations behind encrypted backups and source/live file parity ([release checks](release-checklist.md)) | Every later hosted change needs new drift/rollback/flow/parity evidence; phases 1, 9, 10 |
 | 32 | AWS/GCP/Azure application surfaces | Future; [cloud status](cloud-costs.md) records no current app deployment | Native inventory, shared-hub placement, account/free-plan/cost and actual deployment evidence; phases 1–3, 9–10 |
 | 33 | Health checks, logs and audit events | Implemented bounded subset; [health/API](../backend/app/main.py), [run events](../backend/app/brain.py) | Full correlated observability and alerts below are future; phase 9 |
 | 34 | Correlated telemetry, dashboards and delivered alerts | Partial: a free external uptime check emails the owner on failure (active from the default branch; alert path not yet tested); no aggregate metrics or dashboards | Metrics/traces/redaction/retention and triage; phase 9, OPS-07 |
@@ -62,7 +63,7 @@ a deliberate current architecture choice, not a failed implementation.
 | 39 | Customer-data legal/operational readiness | Partial: public policies and bounded security controls exist; legal/contractual/rights/retention/operational qualification is Deferred | Actual role/market/vendor/region assessment and necessary controls before onboarding; phases 2, 7, 9, 10 |
 | 40 | 99% uptime and 1M+ simultaneous users | Unverified targets; [availability](reliability.md), [workload/scale](scalability.md) and [performance plan](performance-testing.md) specify future evidence | Operated 30-day coverage, staged load/burst/failure/recovery and approved capacity; phases 9–10 |
 
-Kubernetes, microservices and Redis are **not selected** for 0.3.0. IaC alternatives
+Kubernetes, microservices and Redis are **not selected** for 0.4.0. IaC alternatives
 need explicit assessment; typed deployment templates are not a Terraform deployment.
 Advanced capability exercises can be chosen for justified learning goals without
 waiting for organic traffic, subject to isolation, cost authorization and real evidence.
@@ -115,19 +116,19 @@ assistant scope is enabled or advertised as implemented. No owner exception exis
 | A7 | Human escalation and outage fallback | Implemented: contact link on every error, when the model marks an answer unknown, and for visitor questions with no matching page; button hidden when off or unreachable | Real published contact route and honest availability; core forms/navigation remain usable; phases 3, 9 |
 | A8 | Chat privacy, retention and user controls | Partial: nothing stored server-side, local model only; legal review deferred | Session/persistent separation, lawful retention/deletion, provider/data assessment; phases 2, 7, 10 |
 | A9 | Assistant quotas, disable/rollback and telemetry | Partial: switch, rate budget, concurrency cap and size bounds implemented; telemetry Future (Phase 9) | Central config, no paid fallback, bounded tools/context/usage and monitored outcomes; phases 5, 9 |
-| A10 | Held-out assistant quality/security evaluation | Not executed | Freeze thresholds, actual model/HTTP/UI cases, injection/privacy/permission/duplicate/outage tests and fresh review before release; phases 5, 10 |
+| A10 | Held-out assistant quality/security evaluation | Run on the development set with the production local model: score 0.25 against the 0.9 threshold, so the assistant stays off; a separate held-out set is frozen for the final check | Freeze thresholds, actual model/HTTP/UI cases, injection/privacy/permission/duplicate/outage tests and fresh review before release; phases 5, 10 |
 
 ## Verification and next work
 
-The audit reads source/tests and the live public API contract. It does not execute
-new model, sandbox, authenticated customer or recovery flows. The current Chrome
-connection attempt failed; earlier isolated browser evidence belongs to the recorded
-release. No application code, deployment, account, billing or Google Doc/PDF changed.
+Each row links the source and tests that establish it. Release 0.4.0 was verified with
+the full backend suites on SQLite and PostgreSQL, the frontend suite, type checks,
+lint, security scans, live HTTPS checks of the new features and source/live file
+parity. Signed-in browser runs of the panels added after 2026-12-05 are not yet
+recorded; their live checks ran through the API.
 
-Next close edit-enforcement/loading gaps, then choose a separately authorized,
-dependency-ready implementation slice. Finish identity/operations/customer-data gates
-before customer or unattended operation. Implement assistant scope against ASSIST-01
-when authorized; complete schedules/retrieval/connectors and scale stages against
-their own criteria. All ten full phases remain open. See the [build plan](../BUILD-PLAN.md),
+Next: owner two-step enforcement, customer-data legal review, telemetry and
+dashboards, a host-loss recovery drill and staged capacity tests, then retrieval,
+product memory and further connectors against their own criteria. No phase is
+marked fully closed. See the [build plan](../BUILD-PLAN.md),
 [phase summary](roadmap.md), [readiness limits](readiness.md) and dated
-[0.3.0 evidence](https://github.com/Zahidulislam2222/synqharbor-ai/releases/tag/v0.3.0).
+[release notes](https://github.com/Zahidulislam2222/synqharbor-ai/releases).

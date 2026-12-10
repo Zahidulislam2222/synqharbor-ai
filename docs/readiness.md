@@ -1,7 +1,6 @@
 # Release scope and readiness
 
-The current release (version string 0.3.0, updates through 2026-12-10, listed in the
-[changelog](../CHANGELOG.md)) is an operator-managed website and bounded AI delivery
+Release 0.4.0 (2026-12-10, listed in the [changelog](../CHANGELOG.md)) is an operator-managed website and bounded AI delivery
 application. Qualification uses synthetic tasks, dedicated test accounts and a dedicated
 test repository. Account enrollment is closed to public self-service. This release does
 not establish customer-scale capacity, a contractual service level or readiness for
@@ -30,7 +29,7 @@ Status as of 2026-12-10.
 | Nightly encrypted backups and restore drills | Verified | Daily archives the host cannot decrypt, an off-host copy and isolated restore drills (latest: 30 tables and 1,156 rows equal, file archive complete). A drill is not host-loss failover |
 | Delivered outage alerts | Unverified | A free external check every 15 minutes emails the owner on failure; it runs only from the default branch, so its alert path is untested until the release branch is merged |
 | 99% rolling-30-day availability | Unverified | Operating target; no qualified 30-day measurement or contractual SLA |
-| Representative load, viral bursts and recovery | Deferred | One bounded sample (10 requests/s for 60 s on public pages and health: 0 errors, p95 under 450 ms) measures this host at that moment; no user/RPS capacity is claimed |
+| Representative load, viral bursts and recovery | Deferred | One bounded load test (10 requests/s for 60 s on public pages and health: 0 errors, p95 under 450 ms) measures this host at that moment; no user/RPS capacity is claimed |
 | Correlated request telemetry and dashboards | Deferred | Health checks, service logs and audit/run events exist; aggregate latency/error/saturation views need qualification |
 | Host/zone resilience | Deferred | Single-host and single-database failure domain; no high-availability claim |
 | Customer-data legal and organizational controls | Deferred | Jurisdiction, vendor, contract and retention assessment (LEGAL-01) is scheduled for later by the owner; required before customer enrollment |
