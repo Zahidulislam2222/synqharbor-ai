@@ -57,7 +57,7 @@ rerun by editing this plan, a broad model-quality benchmark or customer traffic.
 | 6 Client delivery | Dedicated operator-granted Git scope, exact proposed file map/base, protected tests, distinct approvals, atomic publication and uncertain-outcome reconciliation | GitHub review-branch/pull-request connector with signed webhooks is implemented; remaining: independently isolated rendered artifact destination, customer deployment connectors and full destination recovery cases |
 | 7 Knowledge and memory | Selected text/Markdown task snapshots, IDs/hashes/citations and source revocation checks; private developer memory exists separately | Product/assistant memory controls, ingestion/indexing/search, optional evaluated embeddings, ownership/provenance/expiry and correction (permanent source erasure replayed after restore is implemented) and held-out isolation/quality tests |
 | 8 Business workflows | Shared drafting, review, approvals and durable execution primitives are reusable | Schedules with time zone/DST/overlap/catch-up handling are implemented; remaining: accountability/content workflow packs, versioned skills and qualified optional MCP |
-| 9 Operations | Health checks, bounded logs/events, stop/revoke controls, encrypted off-host archive, isolated restore and restart evidence | Nightly encrypted backups, restore drills, graceful restarts and an uptime check (active after merge to the default branch) are implemented; remaining: correlated metrics/traces/dashboards, failure/load/soak tests, clean-host recreation, handover and ongoing RPO/RTO evidence |
+| 9 Operations | Health checks, bounded logs/events, stop/revoke controls, encrypted off-host archive, isolated restore and restart evidence | Nightly encrypted backups, restore drills, graceful restarts and an uptime check with a confirmed failure email are implemented; remaining: correlated metrics/traces/dashboards, failure/load/soak tests, clean-host recreation, handover and ongoing RPO/RTO evidence |
 | 10 Qualification and growth | Scoped operator-managed 0.4.0 release and public security/privacy/legal/scale/recovery documentation | Customer-data legal/contractual controls, broader independent audit, complete applicable acceptance suite, operated SLO, staged scale and any selected advanced capabilities |
 
 **Status vocabulary:** Verified means the named check ran for its stated scope;
@@ -845,7 +845,7 @@ actions.
 **Current status:** Verified subset; phase open. Health/logs/audit events,
 stop/revoke controls, nightly encrypted backups with isolated restore drills, restart
 persistence and a 15-second graceful shutdown have evidence. A free external uptime check
-emails the owner on failure (active once merged to the default branch). A bounded
+emails the owner on failure; a deliberate-failure run on 2026-12-10 delivered the email. A bounded
 load test (10 requests/s for 60 s on public pages and health: 0 errors, p95 under 450 ms) is a
 measurement, not capacity qualification. Correlated telemetry, operated SLOs, chaos,
 clean-host recreation and handover remain Deferred/Unverified. Close OPS-07/08, COMPAT-01 and SCALE-01; the 17.27-second isolated
