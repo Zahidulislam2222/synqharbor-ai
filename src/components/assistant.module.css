@@ -1,0 +1,125 @@
+/* Help assistant: reuses the control palette tokens from globals.css. */
+.root {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  font-family: var(--font-sans);
+}
+
+.toggle,
+.panel button {
+  border: 1px solid var(--control-field-line);
+  border-radius: var(--radius);
+  background: var(--control-action);
+  color: var(--control-action-text);
+  padding: 0.6rem 1rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.toggle:focus-visible,
+.panel :focus-visible {
+  outline: 3px solid var(--control-accent);
+  outline-offset: 2px;
+}
+
+.panel button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.panel {
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: min(36rem, calc(100vh - 6rem));
+  overflow-y: auto;
+  padding: 1rem;
+  border: 1px solid var(--control-panel-line);
+  border-radius: var(--radius);
+  background: var(--control-panel);
+  color: var(--control-text);
+}
+
+.panel a {
+  color: var(--control-accent);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.note {
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.log {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.log p {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}
+
+.user,
+.reply {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--control-panel-line);
+}
+
+.reply {
+  background: var(--control-field);
+}
+
+.error {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--control-error-line);
+  border-radius: var(--radius);
+  background: var(--control-error);
+}
+
+.form {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.form textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--control-field-line);
+  border-radius: var(--radius);
+  background: var(--control-field);
+  color: var(--control-field-text);
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toggle,
+  .panel button {
+    transition: background var(--duration-fast);
+  }
+}

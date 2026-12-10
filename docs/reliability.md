@@ -8,6 +8,13 @@ Measure the public website, authenticated API and asynchronous work separately. 
 
 Define availability as good eligible events / all eligible events for request-based measurement, or good probe intervals / all scheduled intervals for time-based measurement. Do not interchange these denominators. Include eligible timeouts, 5xx and legitimate in-envelope 429s as failures. Exclude intentionally invalid/unauthorized requests consistently. Count planned maintenance against the initial objective; document any later contract-specific treatment. Report monitoring gaps as unknown coverage, never assumed uptime.
 
+## Current measurement
+
+- **External uptime check:** a scheduled GitHub Actions job requests the public website and `/api/v1/health` every 15 minutes, tries up to three times, 30 seconds apart, and fails (which emails the maintainer) unless the API reports `available`. Scheduled jobs can start late, so this is a coarse outage alarm, not a precise availability meter.
+- **Health endpoint:** `/api/v1/health` checks database connectivity and the migration head; model and sandbox readiness are checked separately.
+- **Restarts:** services run under systemd with automatic restart; the API waits up to 15 seconds for open live-update connections before stopping.
+- **Not yet measured:** a full rolling 30-day availability figure. Until one exists, 99% is the target, not a reported result.
+
 ## Error budget and response
 
 Review the rolling window at least weekly. Alert on sustained outage and fast/slow error-budget burn using independent probes where available. When the budget is exhausted, prioritize reliability fixes, reduce risky releases and require recovery evidence before resuming changes. Record detection, impact, mitigation, restoration and corrective actions for incidents. Publish customer-relevant status without sensitive infrastructure details.

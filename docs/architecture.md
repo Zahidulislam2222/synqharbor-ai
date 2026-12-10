@@ -13,6 +13,10 @@ The release combines a static Next.js frontend with a same-origin FastAPI contro
 | Worker → code | Fresh gVisor process per protected case, empty environment, read-only code/rootfs, no network or host credentials |
 | Approval → release | Immutable artifact hash and revision, distinct client/developer accounts, operator repository grant, pinned Git base |
 | Runtime → database | Separate migration identity; runtime cannot own tables/schema, CREATE schema or bypass row security |
+| Database → browser events | Transactional outbox read under row-level security; membership re-checked while the stream is open; cursor replay |
+| Upload → storage | Type allowlist and content checks, quota, storage outside the web root, attachment-only downloads with membership re-check |
+| Approved change → GitHub | Operator-granted target, fine-grained token never sent to models or logs, new review branch only, signed and de-duplicated webhooks |
+| Erasure → backups | Off-database erasure log copied with each nightly encrypted archive and replayed before a restored service reopens |
 
 ## Durable work
 
@@ -22,6 +26,6 @@ Git preparation occurs in an isolated clone with installed hooks. Publication co
 
 ## Operational boundaries
 
-Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote providers and external publishing connectors require additional engineering and authorization. Tenant RLS, administrator MFA and multi-region failover remain roadmap gates; application authorization and restricted database roles are the present boundary.
+Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote model providers and connectors beyond the GitHub review-branch connector require additional engineering and authorization. Multi-region failover remains a roadmap gate. Opt-in two-step sign-in and PostgreSQL tenant row-level security are implemented; application authorization, restricted database roles and row policies are the present boundary.
 
 Maintained by [Zahidul Islam](https://github.com/Zahidulislam2222). See the [documentation index](README.md) and [delivery roadmap](roadmap.md).

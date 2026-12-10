@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily SynqHarbor encrypted database archive
+
+[Timer]
+OnCalendar=${BACKUP_CALENDAR}
+RandomizedDelaySec=600
+Persistent=true
+
+[Install]
+WantedBy=timers.target

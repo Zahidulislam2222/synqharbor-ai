@@ -20,9 +20,9 @@ Do not attempt credential theft, unauthorized access, malware distribution, hara
 - No bulk abuse of support channels
 - No unlawful or rights-infringing content
 
-## Future agent execution
+## Agent execution
 
-The platform roadmap requires least-privilege grants, bounded execution and human authorization for consequential external actions.
+Agent work runs with least-privilege grants, bounded execution and two human approvals before any consequential external action, such as a Git commit or a GitHub pull request.
 
 - A prompt cannot override permissions
 - Connector grants can be revoked

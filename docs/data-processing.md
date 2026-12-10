@@ -16,7 +16,7 @@ Each deployment must identify the actual controller, processor and subprocessors
 
 ## Rights and deletion
 
-Provide a verified private request channel, export useful account/workspace data without exposing another tenant, correct inaccurate data and enforce applicable deletion/restriction/objection rights. Preserve narrowly justified legal holds. Explain that deletion from active systems and expiry from backups follow different schedules. Restoration must reapply deletion/revocation obligations before reopening service. Automatic comprehensive erasure is roadmap work; operator procedures must cover present deployments.
+Provide a verified private request channel, export useful account/workspace data without exposing another tenant, correct inaccurate data and enforce applicable deletion/restriction/objection rights. Preserve narrowly justified legal holds. Explain that deletion from active systems and expiry from backups follow different schedules. Restoration must reapply deletion/revocation obligations before reopening service. Workspace owners can erase a knowledge source: its name, text and content hash are removed from the source, from the inputs of every run that used it, and from those runs' stored drafts, summaries and review notes (citations keep only the source id). Approved results stay in the workspace but can no longer be delivered. Each erasure is also written to an off-database log and reapplied after any restore. Encrypted backups keep erased text until they expire. Erasure of messages, uploaded files and whole accounts remains an operator procedure.
 
 ## Incident and transfer obligations
 

@@ -1,6 +1,6 @@
 # Cookies and browser storage
 
-The authenticated `/control/` workspace uses an essential opaque HttpOnly session cookie. Production enables Secure, SameSite=Lax and a host-prefixed cookie scoped to `/`. The default session duration is 24 hours; login rotates the session and logout revokes it. An anonymous session is used to establish CSRF protection before login. Cookie values are not readable by JavaScript.
+The authenticated `/control/` workspace uses an essential opaque HttpOnly session cookie. Production enables Secure, SameSite=Lax and a host-prefixed cookie scoped to `/`. The default session duration is 24 hours; login rotates the session and logout revokes it. An anonymous session is used to establish CSRF protection before login, and when a visitor first asks the help assistant a question. Cookie values are not readable by JavaScript.
 
 The browser receives a CSRF token to authorize same-origin mutations. Account changes clear private UI state; delayed responses cannot install another account's workspace state. Private responses use no-store. `/workspace/` interaction state lives only in the current tab and resets on reload.
 

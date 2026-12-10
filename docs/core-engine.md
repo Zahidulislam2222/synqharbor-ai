@@ -7,9 +7,17 @@ The frontend and authenticated control plane implement two bounded core workflow
 2. Operator-granted Python repository scope → proposed multi-file change → protected
    isolated tests → separate review → both human approvals → approved Git commit.
 
-These workflows do not establish completion of the ten-phase production roadmap.
-Unrestricted language/build environments, remote deployment connectors, production tenancy
-qualification, cloud surfaces and capacity/recovery targets remain separate gates.
+An approved coding result can also be delivered to a granted GitHub repository as a
+review branch and pull request (see [API](api.md)). Schedules start the first workflow
+at a set local time; their results still need both approvals.
+
+These are task-bound agent workflows. The separate read-only [help assistant](assistant.md)
+is built and switched off until it passes evaluation; operator troubleshooting help is not
+implemented. Workspace messages are not that assistant. See the
+[feature-by-feature inventory](implementation-status.md).
+
+Unrestricted language/build environments, customer deployment connectors, cloud surfaces
+and capacity/recovery targets remain separate gates.
 
 ## Run locally
 
@@ -20,8 +28,9 @@ recovery file. SQLite remains supported for development. PostgreSQL is exercised
 by the full backend suite and the actual local qualification. Use separate migration and
 runtime roles: runtime connections reject superuser, BYPASSRLS, schema-create and
 table-owning privileges. The migration URL is used only by the explicit migration
-command. PostgreSQL RLS policies and production operational qualification remain
-separate roadmap work; restricted roles do not by themselves provide tenant RLS.
+command. Migration 0004 adds PostgreSQL row-level security on every workspace table for the
+runtime role; the application binds the signed-in user (or an explicit system scope
+for the worker and operator commands) per transaction.
 
 Build the frontend with the configured public origin and set
 `SH_FRONTEND_DIRECTORY` to the resulting static export. From `backend/`:

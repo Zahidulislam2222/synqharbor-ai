@@ -3,9 +3,14 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { control } from "@/config/control";
+import { assistant } from "@/config/assistant";
 import copy from "@/content/control.json";
-import { ApiError, request, type Person, type WorkspaceRecord, type WorkspaceState,
-  type RunRecord, type Receipt, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
+import { ApiError, endsSession, request, type Person, type SessionResponse, type WorkspaceRecord, type WorkspaceState,
+  pullRequestUrl, type RunRecord, type Receipt, type RemovedSource, type AccountSession, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
+import { qrPath } from "@/lib/qr-path";
+import { Conversations } from "./conversations";
+import { Files } from "./files";
+import { Schedules } from "./schedules";
 import styles from "./control.module.css";
 
 export function Control() {
@@ -23,6 +28,9 @@ export function Control() {
   const [registration, setRegistration] = useState(false);
   const [workspaces, setWorkspaces] = useState<WorkspaceRecord[]>([]);
   const [wid, setWid] = useState("");
+  const currentCsrf = useCallback(() => csrf.current, []);
+  // Tell the help assistant which workspace is open; it reads that state only through the API.
+  useEffect(() => { window.dispatchEvent(new CustomEvent(assistant.workspaceEvent, { detail: wid })); }, [wid]);
   const [state, setState] = useState<WorkspaceState | null>(null);
   const [runs, setRuns] = useState<RunRecord[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
@@ -31,18 +39,29 @@ export function Control() {
   const [repositories, setRepositories] = useState<RepositoryScope[]>([]);
   const [repository, setRepository] = useState("");
   const [sources, setSources] = useState<SourceRecord[]>([]);
+  const [removedSources, setRemovedSources] = useState<RemovedSource[]>([]);
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [stopped, setStopped] = useState(false);
   const [invitation, setInvitation] = useState("");
   const [artifact, setArtifact] = useState<{ id: string; text: string } | null>(null);
   const [readArtifacts, setReadArtifacts] = useState<string[]>([]);
+  const [mfaPending, setMfaPending] = useState(false);
+  const pendingRef = useRef(false);
+  useEffect(() => { pendingRef.current = mfaPending; }, [mfaPending]);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  // Tagged with the requesting identity: kept across focus re-checks (the user leaves the tab to
+  // use an authenticator or password manager), dropped when a different identity appears.
+  const [mfaSetup, setMfaSetup] = useState<{ owner: string; secret: string; uri: string; qr: string[] } | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<{ owner: string; codes: string[] } | null>(null);
+  // Loaded on request, tagged with the identity that asked, like the setup key.
+  const [accountSessions, setAccountSessions] = useState<{ owner: string; list: AccountSession[] } | null>(null);
   const navigateWorkspace = useCallback((next: string) => {
     generation.current++;
     workspaceScope.current = next;
     keys.current.clear();
     setWid(next); setState(null); setRuns([]); setReceipts([]);
     setArtifact(null); setInvitation(""); setReadArtifacts([]);
-    setRepositories([]); setRepository(""); setSources([]); setSelectedSources([]); setStopped(false); setFixture("");
+    setRepositories([]); setRepository(""); setSources([]); setRemovedSources([]); setSelectedSources([]); setStopped(false); setFixture("");
   }, []);
   const clearPrivateState = useCallback(() => {
     navigateWorkspace("");
@@ -50,27 +69,41 @@ export function Control() {
     setWorkspaces([]); setCapabilities(null);
   }, [navigateWorkspace]);
 
+  const forgetMfaSecrets = useCallback(() => { setMfaSetup(null); setRecoveryCodes(null); }, []);
+
+  const adoptSession = useCallback((session: SessionResponse) => {
+    const next = session.user?.id ?? null;
+    identity.current = next; csrf.current = session.csrf;
+    setMfaSetup((setup) => setup && setup.owner === next ? setup : null);
+    setRecoveryCodes((codes) => codes && codes.owner === next ? codes : null);
+    setAccountSessions((list) => list && list.owner === next ? list : null);
+    setUser(session.user); setMfaPending(!session.user && session.mfa_required === true);
+  }, []);
+
   const failure = useCallback((reason: unknown) => {
     const code = reason instanceof ApiError ? reason.code : "error";
     setError(code === "unavailable" ? copy.unavailable : copy.errors[code as keyof typeof copy.errors] ?? copy.error);
-    if (reason instanceof ApiError && reason.status === 401) {
-      clearPrivateState(); identity.current = null; setUser(null);
+    // A pending second-factor sign-in is a live session too: a wrong code keeps its screen.
+    if (endsSession(reason, identity.current !== null || pendingRef.current)) {
+      clearPrivateState(); forgetMfaSecrets(); identity.current = null; setUser(null);
+      setMfaPending(false); setRecoveryMode(false);
+    } else if (code === "no_pending_sign_in") {
+      setMfaPending(false); setRecoveryMode(false);
     } else if (code === "not_found") {
       clearPrivateState();
     }
-  }, [clearPrivateState]);
+  }, [clearPrivateState, forgetMfaSecrets]);
 
   const verifySession = useCallback(async (epoch: number) => {
-    const session = await request<{ user: Person | null; csrf: string }>(control.endpoints.session, "");
+    const session = await request<SessionResponse>(control.endpoints.session, "");
     if (epoch !== generation.current) return false;
     if ((session.user?.id ?? null) !== identity.current) {
-      clearPrivateState(); identity.current = session.user?.id ?? null;
-      csrf.current = session.csrf; setUser(session.user);
+      clearPrivateState(); adoptSession(session);
       return false;
     }
     csrf.current = session.csrf;
     return true;
-  }, [clearPrivateState]);
+  }, [clearPrivateState, adoptSession]);
 
   const refresh = useCallback(async () => {
     if (!user || wid !== workspaceScope.current) return;
@@ -98,8 +131,10 @@ export function Control() {
       request<SourceRecord[]>(base + "/sources", csrf.current),
       request<{ stopped: boolean }>(base + "/execution", csrf.current),
     ]);
+    const removed = next.workspace.role === "owner"
+      ? await request<RemovedSource[]>(base + "/sources/removed", csrf.current) : [];
     if (!await verifySession(epoch)) return;
-    setState(next); setRuns(jobs); setReceipts(deliveries);
+    setState(next); setRuns(jobs); setReceipts(deliveries); setRemovedSources(removed);
     setRepositories(targets); setSources(documents); setStopped(execution.stopped);
     setSelectedSources((ids) => ids.filter((id) => documents.some((source) => source.id === id)));
     } catch (reason) { if (epoch === generation.current) throw reason; }
@@ -108,46 +143,77 @@ export function Control() {
   useEffect(() => {
     let cancelled = false;
     const epoch = generation.current;
-    request<{ user: Person | null; csrf: string }>(control.endpoints.session, "")
-      .then((session) => { if (!cancelled && epoch === generation.current) { identity.current = session.user?.id ?? null; csrf.current = session.csrf; setUser(session.user); } })
+    request<SessionResponse>(control.endpoints.session, "")
+      .then((session) => { if (!cancelled && epoch === generation.current) adoptSession(session); })
       .catch((reason: unknown) => { if (!cancelled && epoch === generation.current) failure(reason); })
       .finally(() => { if (!cancelled && epoch === generation.current) setInitialized(true); });
     return () => { cancelled = true; };
-  }, [failure]);
+  }, [failure, adoptSession]);
 
   useEffect(() => {
     const activate = () => {
       if (document.visibilityState !== "visible") return;
-      // Shared cookies may have changed in another tab. Hide private state
-      // before waiting for the current identity, and fence delayed responses.
-      clearPrivateState(); identity.current = null; setUser(null); setInitialized(false);
+      // Shared cookies may have changed in another tab. Hide workspace data and fence
+      // delayed responses before waiting for the current identity, but keep the account
+      // panel mounted: unmounting it wiped half-typed setup codes on every return to the
+      // tab (owner defect 2026-12-09). A different identity still drops the setup key.
+      // identity.current and the CSRF token stay as they were: verifySession compares
+      // against the identity, the server rejects a token from another session anyway, and
+      // clearing either made a code submitted during the check fail (review 2026-12-09).
+      navigateWorkspace(""); setWorkspaces([]); setCapabilities(null);
       const epoch = generation.current;
-      void request<{ user: Person | null; csrf: string }>(control.endpoints.session, "")
+      void request<SessionResponse>(control.endpoints.session, "")
         .then((session) => {
           if (epoch !== generation.current) return;
-          identity.current = session.user?.id ?? null; csrf.current = session.csrf; setUser(session.user);
+          adoptSession(session);
         }).catch((reason: unknown) => { if (epoch === generation.current) failure(reason); })
         .finally(() => { if (epoch === generation.current) setInitialized(true); });
     };
     window.addEventListener("focus", activate);
     document.addEventListener("visibilitychange", activate);
     return () => { window.removeEventListener("focus", activate); document.removeEventListener("visibilitychange", activate); };
-  }, [clearPrivateState, failure]);
+  }, [navigateWorkspace, failure, adoptSession]);
 
+  // Live updates: the stream carries only "something changed" signals; data is refetched
+  // through the normal authorized calls. Polling continues slowly as a safety net.
+  const live = useRef(false);
+  const lastPoll = useRef(0);
   useEffect(() => {
     if (!user) return;
     let active = true;
     let running = false;
-    const poll = async () => {
+    const poll = async (forced = false) => {
       if (!active || running || pending.current) return;
+      if (!forced && live.current && Date.now() - lastPoll.current < control.livePollMilliseconds) return;
       running = true;
+      lastPoll.current = Date.now();
       try { await refresh(); } catch (reason) { if (active) failure(reason); }
       finally { running = false; }
     };
-    void poll();
+    void poll(true);
     const timer = setInterval(() => { void poll(); }, control.pollMilliseconds);
-    return () => { active = false; clearInterval(timer); };
-  }, [refresh, user, failure]);
+    let source: EventSource | null = null;
+    let reopen: ReturnType<typeof setTimeout> | undefined;
+    const open = () => {
+      if (!active || !wid || typeof EventSource === "undefined") return;
+      const stream = new EventSource(control.apiPrefix + control.endpoints.workspaces + "/" + encodeURIComponent(wid)
+        + control.endpoints.events);
+      source = stream;
+      const changed = () => { void poll(true); };
+      stream.addEventListener("ready", () => { live.current = true; });
+      stream.addEventListener("change", changed);
+      stream.addEventListener("reset", () => { live.current = true; changed(); });
+      stream.addEventListener("revoked", () => { live.current = false; stream.close(); navigateWorkspace(""); });
+      stream.onerror = () => {
+        live.current = false;
+        // The browser retries dropped connections itself, but gives up after an error
+        // response (for example 429 or a restart); polling covers the gap until then.
+        if (stream.readyState === EventSource.CLOSED) reopen = setTimeout(open, control.liveReopenMilliseconds);
+      };
+    };
+    open();
+    return () => { active = false; clearInterval(timer); clearTimeout(reopen); live.current = false; source?.close(); };
+  }, [refresh, user, failure, wid, navigateWorkspace]);
 
   async function action(operation: () => Promise<void>) {
     if (pending.current) return;
@@ -169,9 +235,26 @@ export function Control() {
     await action(async () => {
       const session = await request<{ csrf: string }>(control.endpoints.session, "");
       csrf.current = session.csrf;
-      const result = await request<{ user: Person; csrf: string }>(registration ? control.endpoints.register : control.endpoints.login,
+      const result = await request<SessionResponse>(registration ? control.endpoints.register : control.endpoints.login,
         csrf.current, { email: form.get("email"), password: form.get("password"), ...(registration ? { name: form.get("name") } : {}) });
-      clearPrivateState(); identity.current = result.user.id; csrf.current = result.csrf; setUser(result.user);
+      clearPrivateState(); setRecoveryMode(false); adoptSession(result);
+    });
+  }
+
+  async function verifySecondFactor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get("factor") ?? "");
+    await action(async () => {
+      const result = await request<SessionResponse>(control.endpoints.mfaVerify, csrf.current,
+        recoveryMode ? { recovery_code: value } : { code: value });
+      clearPrivateState(); setRecoveryMode(false); adoptSession(result);
+    });
+  }
+
+  function restartSignIn() {
+    void action(async () => {
+      await request(control.endpoints.logout, csrf.current, {}, "POST");
+      clearPrivateState(); forgetMfaSecrets(); setRecoveryMode(false); setMfaPending(false);
     });
   }
 
@@ -228,7 +311,20 @@ export function Control() {
       <nav aria-label={copy.title}><Link href="/">{copy.website}</Link><Link href="/workspace/">{copy.demo}</Link></nav></header>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     <p role="status" aria-live="polite">{busy ? copy.working : notice}</p>
-    {!initialized ? <p>{copy.loading}</p> : !user ? <section className={styles.panel}>
+    {!initialized ? <p>{copy.loading}</p> : !user && mfaPending ? <section className={styles.panel}>
+      <h2>{copy.mfa.verifyHeading}</h2>
+      <p>{copy.mfa.verifyHelp}</p>
+      <form onSubmit={(event) => { void verifySecondFactor(event); }}>
+        <label>{recoveryMode ? copy.mfa.recoveryCode : copy.mfa.code}
+          <input key={recoveryMode ? "recovery" : "code"} name="factor" required
+            {...(recoveryMode
+              ? { autoComplete: "off", minLength: 12, maxLength: 20, spellCheck: false }
+              : { autoComplete: "one-time-code", inputMode: "numeric" as const, pattern: "[0-9]{6}", minLength: 6, maxLength: 6 })} /></label>
+        <button disabled={busy}>{copy.mfa.verify}</button>
+      </form>
+      <button type="button" onClick={() => setRecoveryMode(!recoveryMode)}>{recoveryMode ? copy.mfa.useCode : copy.mfa.useRecovery}</button>
+      <button type="button" disabled={busy} onClick={restartSignIn}>{copy.mfa.startOver}</button>
+    </section> : !user ? <section className={styles.panel}>
       <h2>{registration ? copy.register : copy.signIn}</h2>
       <form onSubmit={(event) => { void authenticate(event); }}>
         {registration && <label>{copy.name}<input name="name" autoComplete="name" required maxLength={control.limits.name} /></label>}
@@ -241,11 +337,82 @@ export function Control() {
     </section> : <Fragment key={user.id}>
       <div className={styles.row}><p>{user.name} · {user.email}</p><button disabled={busy} onClick={() => { void action(async () => {
         await request(control.endpoints.logout, csrf.current, {}, "POST");
-        clearPrivateState(); identity.current = null; setUser(null);
+        clearPrivateState(); forgetMfaSecrets(); identity.current = null; setUser(null);
       }); }}>{copy.signOut}</button><button disabled={busy} onClick={() => { void action(refresh); }}>{copy.refresh}</button>
         <button disabled={busy} onClick={() => { void action(async () => {
-          await request("/auth/revoke-sessions", csrf.current, {}); clearPrivateState(); identity.current = null; setUser(null);
+          await request("/auth/revoke-sessions", csrf.current, {}); clearPrivateState(); forgetMfaSecrets(); identity.current = null; setUser(null);
         }); }}>{copy.revokeSessions}</button></div>
+      <section className={styles.panel} aria-labelledby="sessions-heading">
+        <h2 id="sessions-heading">{copy.sessions.heading}</h2>
+        <p>{copy.sessions.help}</p>
+        <button type="button" disabled={busy} onClick={() => { void action(async () => {
+          const owner = user.id;
+          setAccountSessions({ owner, list: await request<AccountSession[]>(control.endpoints.sessions, csrf.current) });
+        }); }}>{accountSessions?.owner === user.id ? copy.sessions.reload : copy.sessions.show}</button>
+        {accountSessions?.owner === user.id && <ul aria-label={copy.sessions.heading}>
+          {accountSessions.list.map((item) => <li key={item.id}>
+            <span>{item.client ?? copy.sessions.unknownClient}</span>{" · "}
+            <span>{item.created_at ? copy.sessions.started + " " + new Date(item.created_at * 1000).toLocaleString() : copy.sessions.startedUnknown}</span>
+            {item.current ? <strong>{" · " + copy.sessions.current}</strong> :
+              <button type="button" disabled={busy} onClick={() => { void action(async () => {
+                const owner = user.id;
+                await request(control.endpoints.sessions + "/" + item.id, csrf.current, {}, "DELETE");
+                setAccountSessions({ owner, list: await request<AccountSession[]>(control.endpoints.sessions, csrf.current) });
+              }); }}>{copy.sessions.end}</button>}
+          </li>)}
+        </ul>}
+      </section>
+      <section className={styles.panel} aria-labelledby="mfa-heading">
+        <h2 id="mfa-heading">{copy.mfa.heading}</h2>
+        {recoveryCodes?.owner === user.id ? <>
+          <h3>{copy.mfa.recoveryHeading}</h3>
+          <p>{copy.mfa.recoveryHelp}</p>
+          <ul aria-label={copy.mfa.recoveryHeading}>{recoveryCodes.codes.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
+          <button type="button" onClick={() => setRecoveryCodes(null)}>{copy.mfa.recoverySaved}</button>
+        </> : user.mfa_enabled ? <>
+          <p>{copy.mfa.on}</p>
+          <form onSubmit={(event) => submitForm(event, async (form) => {
+            const value = String(form.get("factor") ?? "");
+            const result = await request<{ user: Person }>(control.endpoints.mfaDisable, csrf.current,
+              /^[0-9]{6}$/.test(value.trim()) ? { code: value } : { recovery_code: value });
+            setUser(result.user);
+          }, false)}>
+            <label>{copy.mfa.disableHelp}<input name="factor" required autoComplete="one-time-code" minLength={6} maxLength={20} /></label>
+            <button disabled={busy}>{copy.mfa.disable}</button>
+          </form>
+        </> : mfaSetup?.owner === user.id ? <>
+          <p>{copy.mfa.setupHelp}</p>
+          <SetupQr modules={mfaSetup.qr} />
+          <p>{copy.mfa.manualHelp}</p>
+          <p>{copy.mfa.setupKey}: <code>{mfaSetup.secret}</code></p>
+          <p><a href={mfaSetup.uri}>{copy.mfa.setupLink}</a></p>
+          <form onSubmit={(event) => submitForm(event, async (form) => {
+            const owner = user.id;
+            const result = await request<{ user: Person; recovery_codes: string[] }>(control.endpoints.mfaConfirm,
+              csrf.current, { code: form.get("code") });
+            setMfaSetup(null); setRecoveryCodes({ owner, codes: result.recovery_codes }); setUser(result.user);
+          }, false)}>
+            <label>{copy.mfa.code}<input name="code" required autoComplete="one-time-code" inputMode="numeric"
+              pattern="[0-9]{6}" minLength={6} maxLength={6} /></label>
+            <button disabled={busy}>{copy.mfa.confirm}</button>
+          </form>
+          <p>{copy.mfa.restartHelp}</p>
+          <MfaKeyForm busy={busy} label={copy.mfa.restart} onSubmit={(event) => submitForm(event, async (form) => {
+            const owner = user.id;
+            const setup = await request<{ secret: string; uri: string; qr: string[] }>(control.endpoints.mfaEnroll,
+              csrf.current, { password: form.get("password"), restart: true });
+            setMfaSetup({ owner, ...setup });
+          }, false)} />
+        </> : <>
+          <p>{copy.mfa.off}</p>
+          <MfaKeyForm busy={busy} label={copy.mfa.enable} onSubmit={(event) => submitForm(event, async (form) => {
+            const owner = user.id;
+            const setup = await request<{ secret: string; uri: string; qr: string[] }>(control.endpoints.mfaEnroll,
+              csrf.current, { password: form.get("password") });
+            setMfaSetup({ owner, ...setup });
+          }, false)} />
+        </>}
+      </section>
       <section className={styles.grid}>
         <div className={styles.panel}><label>{copy.workspace}<select value={wid} onChange={(event) => {
           navigateWorkspace(event.target.value);
@@ -293,7 +460,19 @@ export function Control() {
             {canBuild && <button disabled={busy} onClick={() => { void action(async () => {
               await request(base + `/sources/${source.id}`, csrf.current, {}, "DELETE"); await refresh();
             }); }}>{copy.revokeSource}</button>}
+            {state.workspace.role === "owner" && <button disabled={busy} onClick={() => {
+              if (!window.confirm(copy.eraseSourceConfirm.replace("{name}", source.name))) return;
+              void action(async () => {
+                await request(base + `/sources/${source.id}/erase`, csrf.current, {}); await refresh();
+              });
+            }}>{copy.eraseSource}</button>}
           </div>)}
+          {removedSources.length > 0 && <><h3>{copy.removedSources}</h3>
+            {removedSources.map((source) => <div key={source.id}><p>{source.name}</p>
+              <button disabled={busy} onClick={() => {
+                if (!window.confirm(copy.eraseSourceConfirm.replace("{name}", source.name))) return;
+                void action(async () => { await request(base + `/sources/${source.id}/erase`, csrf.current, {}); await refresh(); });
+              }}>{copy.eraseSource}</button></div>)}</>}
           {canCreateTask && <form onSubmit={(event) => submitForm(event, async (form) => {
             const file = form.get("sourceFile");
             if (file instanceof File && file.size > control.limits.sourceBytes) throw new ApiError("source_context_limit", 422);
@@ -360,13 +539,26 @@ export function Control() {
         </section>
         <section className={styles.panel}><h2>{copy.messages}</h2>
           {state.messages.map((message) => <p key={message.id}><strong>{message.name}</strong>: {message.text}</p>)}
-          {canCreateTask && <form onSubmit={(event) => submitForm(event, async (form) => { await request(base + "/messages", csrf.current, { text: form.get("message") }); })}>
-            <label>{copy.message}<textarea name="message" required maxLength={control.limits.text} /></label><button disabled={busy}>{copy.send}</button>
+          {canCreateTask && <form onSubmit={(event) => submitForm(event, async (form) => { await request(base + "/messages", csrf.current, { text: form.get("message"), mentions: (() => { const people = form.getAll("mentions").map(String); if (people.length > control.limits.mentions) throw new ApiError("too_many_mentions", 422); return people; })() }); })}>
+            <label>{copy.message}<textarea name="message" required maxLength={control.limits.text} /></label>
+            {state.members.some((person) => person.id !== user.id) && <fieldset><legend>{copy.rooms.mention}</legend>
+              {state.members.filter((person) => person.id !== user.id).map((person) => <label key={person.id}>
+                <input type="checkbox" name="mentions" value={person.id} /> {person.name}</label>)}
+            </fieldset>}
+            <button disabled={busy}>{copy.send}</button>
           </form>}
         </section>
+        <Conversations base={base} csrf={currentCsrf} members={state.members} me={user.id}
+          role={state.workspace.role} busy={busy} run={action} version={state} />
+        <Files base={base} csrf={currentCsrf} role={state.workspace.role}
+          busy={busy} run={action} version={state} />
+        <Schedules base={base} csrf={currentCsrf} role={state.workspace.role}
+          busy={busy} run={action} version={state} />
         <section className={styles.panel}><h2>{copy.receipts}</h2>{!receipts.length && <p>{copy.noReceipts}</p>}
           {receipts.map((item) => <div key={item.id}><pre>{JSON.stringify(item, null, 2)}</pre>
             <a href={control.apiPrefix + base + `/deliveries/${item.id}/report`} download>{copy.deliveryReport}</a>
+            {pullRequestUrl(item) && <p><a href={pullRequestUrl(item)} target="_blank" rel="noopener noreferrer">{copy.pullRequest}</a>
+              {item.release?.review_status ? " · " + copy.reviewStatus + ": " + item.release.review_status : ""}</p>}
             {canBuild && item.release?.status === "uncertain" && <button disabled={busy} onClick={() => { void action(async () => {
               await request(base + `/deliveries/${item.id}/reconcile`, csrf.current, {}); await refresh();
             }); }}>{copy.reconcile}</button>}
@@ -376,4 +568,27 @@ export function Control() {
       </>}
     </Fragment>}
   </main>;
+}
+
+/** Password re-check before the server shows or replaces a setup key. */
+function MfaKeyForm({ busy, label, onSubmit }: { busy: boolean; label: string; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
+  return (
+    <form onSubmit={onSubmit}>
+      <label>{copy.mfa.confirmPassword}<input name="password" type="password" required autoComplete="current-password"
+        minLength={control.limits.passwordMin} maxLength={control.limits.passwordMax} /></label>
+      <button disabled={busy}>{label}</button>
+    </form>
+  );
+}
+
+/** Draws the server-computed QR module grid as SVG data; no server markup is injected. */
+function SetupQr({ modules }: { modules: string[] }) {
+  const { size, path } = qrPath(modules);
+  return (
+    <svg className={styles.qr} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={copy.mfa.qrLabel}
+      shapeRendering="crispEdges">
+      <rect width={size} height={size} className={styles.qrLight} />
+      <path d={path} className={styles.qrDark} />
+    </svg>
+  );
 }

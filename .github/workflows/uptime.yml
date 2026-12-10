@@ -1,0 +1,51 @@
+name: uptime
+# Free external availability check (OPS alerting without a paid monitor). A failed run makes
+# GitHub notify the repository owner by email; scheduled runs start only from the default
+# branch and GitHub may delay them by several minutes, so this is a coarse outside check,
+# not a measured SLO. Run it by hand with "simulate_failure" to test the alert path.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: "Fail on purpose to test the alert email"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://synqharbor.zahidul-islam.com
+    steps:
+      - name: Public page and API health
+        env:
+          SIMULATE: ${{ inputs.simulate_failure }}
+        run: |
+          set -euo pipefail
+          if [ "${SIMULATE:-false}" = "true" ]; then
+            echo "::error::Simulated outage to test the alert path"
+            exit 1
+          fi
+          ok=0
+          for attempt in 1 2 3; do
+            page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/")
+            health=$(curl -s --max-time 20 "$SITE/api/v1/health" || true)
+            if [ "$page" = "200" ] && printf '%s' "$health" | grep -q '"status": *"available"'; then
+              ok=1
+              break
+            fi
+            echo "attempt $attempt: page=$page health=$(printf '%s' "$health" | head -c 200)"
+            sleep 30
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::SynqHarbor is unavailable from outside (3 attempts over about a minute)"
+            exit 1
+          fi
+          echo "available"

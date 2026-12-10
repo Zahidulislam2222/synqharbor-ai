@@ -57,6 +57,25 @@ def main() -> None:
                     "REVOKE INSERT, UPDATE, DELETE ON alembic_version FROM {}"
                 ).format(role)
             )
+            # Row-security policies call public.synq_visible_workspaces() (migration 0004),
+            # which is not executable by PUBLIC. Re-run this step after every migration.
+            cursor.execute(
+                sql.SQL("GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO {}").format(role)
+            )
+            # Tables created by later migrations (run as the migration role) must reach
+            # the runtime role without a manual step; re-running this grant stays idempotent.
+            cursor.execute(
+                sql.SQL(
+                    "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+                    "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {}"
+                ).format(role)
+            )
+            cursor.execute(
+                sql.SQL(
+                    "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+                    "GRANT USAGE, SELECT ON SEQUENCES TO {}"
+                ).format(role)
+            )
     print("Project database identity step verified")
 
 

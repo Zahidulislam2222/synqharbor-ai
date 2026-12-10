@@ -19,9 +19,15 @@ visible before animation runs. Lenis enhances wheel/anchor scrolling while touch
 remains native. Reduced motion disables nonessential movement; ambient media can
 be paused and pauses when the tab is hidden.
 
-Workspace interactions stay in the current browser tab. The product pages and
-technical guides distinguish this available interface from future authenticated
-persistence, provider execution and external actions.
+Two interfaces share these foundations. The public /workspace/ preview keeps its
+interactions in the current browser tab. The authenticated /control/ interface
+(src/components/control.tsx) persists through the API and uses the dark `--control-*`
+tokens in globals.css; control.module.css holds layout only and references those
+tokens instead of literal colours. New control screens reuse those tokens and its
+form, panel, error and focus styles before adding new ones. The two-step setup QR code is the one
+exception to the dark palette: `--control-qr-dark` on `--control-qr-light`, because
+most authenticator scanners need dark modules on a light background. Product pages and
+technical guides distinguish what each interface does from future capabilities.
 
 Artwork was generated for this project; its silent loop was produced locally using
 FFmpeg. No purchased template, customer testimonial or third-party brand portfolio

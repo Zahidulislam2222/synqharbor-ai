@@ -1,7 +1,7 @@
 """Versioned public input contracts; bounds are defined here once."""
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field
 
 # Stable v1 wire-contract bounds; changing these is an API contract revision.
 NAME_MAX = 80
@@ -12,6 +12,9 @@ PASSWORD_MIN = 12
 PASSWORD_MAX = 128
 CRITERIA_MAX = 20
 INVITE_MAX = 128
+ASSISTANT_MESSAGE_MAX = 1000
+ASSISTANT_TURN_MAX = 1500
+ASSISTANT_HISTORY_MAX = 6
 
 
 class Input(BaseModel):
@@ -21,6 +24,25 @@ class Input(BaseModel):
 class Credentials(Input):
     email: EmailStr
     password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+
+
+class MfaEnrollment(Input):
+    # Re-authentication: a borrowed session alone must neither read a pending key nor start one.
+    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+    # False re-shows the pending unconfirmed key so a reload does not invalidate an app entry.
+    restart: bool = False
+
+
+class MfaConfirmation(Input):
+    code: str = Field(min_length=6, max_length=8)
+    # Optional since the password moved to enrollment (only its holder can know the key);
+    # still checked when sent, so clients that predate the move keep working.
+    password: str | None = Field(default=None, min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+
+
+class MfaVerification(Input):
+    code: str | None = Field(default=None, min_length=6, max_length=8)
+    recovery_code: str | None = Field(default=None, min_length=12, max_length=20)
 
 
 class Registration(Credentials):
@@ -103,3 +125,48 @@ class PreferencesInput(Input):
     calm: bool
     notifications: bool
     timezone: Literal["Asia/Dhaka", "UTC", "Europe/London", "America/New_York"]
+
+
+class AssistantTurn(Input):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=ASSISTANT_TURN_MAX)
+
+
+class AssistantQuestion(Input):
+    message: str = Field(min_length=1, max_length=ASSISTANT_MESSAGE_MAX)
+    # Bounded session context held by the browser; nothing is stored server-side.
+    history: list[AssistantTurn] = Field(default_factory=list, max_length=ASSISTANT_HISTORY_MAX)
+    workspace_id: str | None = Field(default=None, max_length=36)
+
+
+class RoomInput(Input):
+    kind: Literal["channel", "direct"]
+    # A channel's name, or for a direct conversation the other member's user id.
+    name: str | None = Field(default=None, min_length=1, max_length=NAME_MAX)
+    with_user: str | None = Field(default=None, min_length=1, max_length=36)
+
+
+MENTIONS_MAX = 10
+MENTIONS_READ_MAX = 100
+
+
+def _unique(value: object) -> object:
+    # Repeated ids count once, so the limit applies to distinct people.
+    return list(dict.fromkeys(value)) if isinstance(value, list) else value
+
+
+class PostInput(MessageInput):
+    """A conversation message; `mentions` are member ids to notify (deduplicated, validated)."""
+    mentions: Annotated[list[Annotated[str, Field(min_length=1, max_length=36)]],
+                        BeforeValidator(_unique)] = Field(default_factory=list, max_length=MENTIONS_MAX)
+
+
+class RoomMessageInput(PostInput):
+    parent_id: str | None = Field(default=None, min_length=1, max_length=36)
+
+
+class MentionsRead(Input):
+    """Mark the caller's mentions read: the listed messages, or all when empty."""
+    message_ids: list[Annotated[str, Field(min_length=1, max_length=36)]] = Field(default_factory=list,
+                                                                                max_length=MENTIONS_READ_MAX)
+

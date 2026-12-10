@@ -66,10 +66,10 @@
       },
       {
         "title": "A platform in stages",
-        "body": "The release includes authenticated collaboration and bounded execution. The roadmap extends secure tenancy, operator controls, connectors, reliability and qualified capacity toward 1M+ simultaneous users.",
+        "body": "The release includes authenticated collaboration, live updates, private files, bounded execution, GitHub delivery and schedules. The roadmap extends operator controls, connectors, reliability and qualified capacity toward 1M+ simultaneous users.",
         "items": [
-          "Current: authenticated workspaces and durable runs",
-          "Current: isolated Python tests and approved Git delivery",
+          "Current: workspaces, conversations, files and durable runs",
+          "Current: sandboxed Python tests, Git and GitHub delivery",
           "Future: broader integrations and qualified scale"
         ]
       }
@@ -96,11 +96,11 @@
       },
       {
         "title": "Team operations",
-        "body": "Turn commitments into visible work. The planned operations layer connects approved sources and prepares follow-up material for human review.",
+        "body": "Turn commitments into visible work. Channels, mentions and tasks keep ownership clear, and schedules prepare recurring drafts from approved sources for human review.",
         "items": [
           "Meeting context linked to tasks",
           "Named ownership and exceptions",
-          "Scheduled checks in the roadmap"
+          "Scheduled drafts with both approvals kept"
         ]
       },
       {
@@ -108,7 +108,7 @@
         "body": "Keep research, drafts and brand guidance close to the work. Publishing belongs to a separately authorized integration.",
         "items": [
           "Brief-to-draft collaboration",
-          "Source-linked research in the roadmap",
+          "Drafts that cite their sources",
           "Review before external communication"
         ]
       }
@@ -144,9 +144,9 @@
       },
       {
         "title": "Execution availability",
-        "body": "Builder and Reviewer run through separate local model contexts. Drafts cite selected sources; approved Python profiles run protected tests. Durable evidence and distinct human approvals govern delivery. Scheduled jobs and general connectors remain roadmap work.",
+        "body": "Builder and Reviewer run through separate local model contexts. Drafts cite selected sources; approved Python profiles run protected tests. Schedules can start recurring drafts, and approved code can become a GitHub pull request. Durable evidence and two distinct human approvals govern every delivery.",
         "items": [
-          "API-first adapter qualification is planned",
+          "Further provider adapters need qualification first",
           "No provider credentials are sent to the browser",
           "No surprise paid fallback"
         ]
@@ -174,7 +174,7 @@
       },
       {
         "title": "Code delivery",
-        "body": "Repository access, isolated execution and publishing authority are separate capabilities. Native coding-agent adapters require provider-specific qualification.",
+        "body": "Repository access, isolated execution and publishing authority are separate capabilities. GitHub delivery uses a fine-grained token limited to approved repositories. Native coding-agent adapters require provider-specific qualification.",
         "items": [
           "Disposable execution environments",
           "Protected tests and independent review",
@@ -183,10 +183,10 @@
       },
       {
         "title": "Connection status",
-        "body": "No third-party accounts or providers are connected by this website. The current release has no paid API runtime or automatic external publication.",
+        "body": "The GitHub connector turns an approved change into a review branch and pull request on an operator-granted repository; the target branch is never written, and signed webhooks report the review state. No paid AI provider is connected, and nothing is published externally without both approvals.",
         "items": [
+          "GitHub review branches: available",
           "MCP: planned",
-          "Repository connector: planned",
           "Business-source connector: planned"
         ]
       }
@@ -221,10 +221,10 @@
         ]
       },
       {
-        "title": "Future platform operation",
-        "body": "FastAPI, PostgreSQL, private object storage and isolated outbound runners form the planned application architecture. Their implementation remains a separate engineering phase.",
+        "title": "Run the platform",
+        "body": "The authenticated platform runs FastAPI, PostgreSQL, a separately supervised worker, local model inference and rootless gVisor sandboxes as isolated services on an operator-controlled host. Migrations use a separate role from the restricted runtime role, and the repository documents nightly encrypted backups and restore drills.",
         "items": [
-          "An existing server supports the startup path",
+          "An existing server runs the current release",
           "AWS/GCP/Azure public surfaces have qualified free options",
           "Large-scale capacity requires measured sizing and approved funding"
         ]
@@ -310,11 +310,11 @@
       },
       {
         "title": "Current milestone",
-        "body": "The multipage website, public documentation and interactive workspace screens are available. Backend, agent and cloud engineering exit gates remain scheduled work.",
+        "body": "Release 0.4.0 is deployed: authenticated workspaces, conversations, files, live updates, two-step sign-in, row-level security, cited drafting, sandboxed Python tests, GitHub pull-request delivery, schedules, permanent erasure and nightly encrypted backups. Every phase has a deployed increment; none is marked fully closed.",
         "items": [
           "Each phase has frontend/backend/infra/quality tracks",
           "Every deployment requires rollback and verification",
-          "The full plan remains in the public repository"
+          "Remaining gates are listed in the public readiness record"
         ]
       }
     ],
@@ -353,7 +353,7 @@
         "items": [
           "Maintainer: Zahidul Islam",
           "Working name: SynqHarbor AI",
-          "Open-source website; platform roadmap published"
+          "Open-source website and platform"
         ]
       }
     ],
@@ -414,12 +414,12 @@
       },
       {
         "title": "Main threats and responses",
-        "body": " This release requires explicit operator configuration, bounded permissions and verification against the intended operating environment.",
+        "body": "Stolen sessions meet HttpOnly host-prefixed cookies, rotation, a visible session list and optional two-step sign-in. Cross-site writes need the exact origin and a CSRF token. Cross-tenant reads meet role checks and row-level security. Prompt injection cannot grant permissions, because people approve exact content. Model-written code runs in gVisor with no network or credentials. Uploads are type- and content-checked and always download as attachments.",
         "items": []
       },
       {
         "title": "Operator requirements",
-        "body": "Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available; application administrator MFA remains a roadmap item. Application-level authorization is implemented; PostgreSQL tenant RLS is a planned additional defense. Disk/volume encryption, independent penetration testing, supply-chain attestation, automated privacy erasure and continuous capacity testing require deployment-specific qualification. No scanner result establishes blanket security certification.",
+        "body": "Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Every account can turn on TOTP two-step sign-in with recovery codes, and a setting can require it for workspace owners. Application-level authorization is backed by PostgreSQL row-level security on all 22 workspace tables. Row-level security guards against a missed application filter, not SQL injection or a compromised system-scope process. Disk/volume encryption, independent penetration testing, supply-chain attestation and continuous capacity testing are not yet qualified. No scanner result establishes blanket security certification.",
         "items": []
       },
       {
@@ -441,12 +441,12 @@
     "sections": [
       {
         "title": "Data and purposes",
-        "body": "Passwords are hashed; plaintext passwords are not stored by the application. Source documents and candidate code can contain personal information, so users must provide only authorized, necessary content. The local model adapter sends no context to a paid/cloud inference endpoint. Model downloads and software updates contact their registries separately from task inference.",
+        "body": "Passwords are hashed; plaintext passwords are not stored by the application. Source documents and candidate code can contain personal information, so users must provide only authorized, necessary content. The local model adapter sends no context to a paid/cloud inference endpoint. Model downloads and software updates contact their registries separately from task inference. Each signed-in session also records its start time and a browser label (at most 120 characters) so you can see and end your own sessions; the record is removed when the session ends or expires, and encrypted backup copies expire with backup retention.",
         "items": []
       },
       {
         "title": "Providers, retention and rights",
-        "body": "The hosted website uses existing Contabo hosting and Cloudflare network delivery/security. GitHub hosts public source and feedback. Following third-party links uses those services under their own policies. Do not submit confidential or personal data in public issues. Configured sessions/invitations expire after 24h by default. Operators control account/workspace retention, access and backup expiry. SH_RETENTION_DAYS expresses policy configuration; automatic deletion of all workspace records is not implemented. Operators must enforce and document deletion/retention operationally, including audit/legal holds and backup expiry. Technical log rotation currently bounds volume; a fixed age-based retention guarantee requires deployment verification. Arrange a private channel through the maintainer profile for access, correction, export, deletion or privacy concerns. Verify the requester before disclosing data. Applicable rights, lawful basis, retention periods, processing locations and international transfers depend on the actual operator/customer arrangement. Do not enter regulated or sensitive customer data until that schedule and the re",
+        "body": "The hosted website uses existing Contabo hosting and Cloudflare network delivery/security. GitHub hosts public source and feedback, and receives an approved change only when an operator has granted a GitHub target and both approvals are recorded. Configured sessions/invitations expire after 24h by default. Workspace owners can permanently erase a knowledge source, including its copies in run records (approved results that used it stay but can no longer be delivered); erasures are replayed after any backup restore, and encrypted backups keep erased text until they expire. Deleted files are removed within about three days; encrypted backup copies remain until backup retention expires. Age-based deletion of other workspace records is an operator procedure. Ask the maintainer privately for access, correction, export or deletion.",
         "items": []
       },
       {
@@ -630,7 +630,7 @@
       },
       {
         "title": "Operating scope",
-        "body": "The website runs on an existing host. The authenticated API and asynchronous agent workers are roadmap services and have no current public uptime history.",
+        "body": "The website, authenticated API and agent worker run on one existing host. An external check requests the website and API health every 15 minutes and alerts the maintainer on failure. A full 30-day availability figure has not yet been measured, so 99% remains a target.",
         "items": [
           "Separate website/API/job SLIs",
           "Single-host failure exposure documented",
@@ -642,6 +642,68 @@
     "visual": "flow"
   },
   {
+    "slug": "docs/workspace",
+    "label": "Using your workspace",
+    "eyebrow": "GUIDE",
+    "title": "Working in a workspace.",
+    "accent": "",
+    "description": "How tasks, conversations, files, approvals and live updates work for owners, developers and clients signed in to the control page.",
+    "sections": [
+      {
+        "title": "Roles",
+        "body": "Each workspace has an owner, developers and clients. Owners invite people with expiring invitations, remove members and can stop all work in the workspace. Every member can create tasks. Owners and developers start drafting or coding runs. Clients follow progress, take part in conversations, upload files and give the client approval. To add a teammate, the owner opens the workspace on the control page, chooses the invitation role and selects Create invitation, then shares the single-use invitation token privately; it expires if unused.",
+        "items": []
+      },
+      {
+        "title": "Tasks and acceptance criteria",
+        "body": "A task has a title, a description and up to 20 acceptance criteria. Drafting and Python coding runs are started explicitly and stay bounded; every result is saved as a numbered version with a content hash.",
+        "items": []
+      },
+      {
+        "title": "Source documents",
+        "body": "Add a brief as text or a small text or Markdown file under Source documents, then select the documents to include in the next draft. Each saved document is an immutable version; removing a source stops it being used in future work. A source that is too large for the model's context is refused; use a smaller document.",
+        "items": []
+      },
+      {
+        "title": "Approvals and delivery",
+        "body": "Delivery needs two separate decisions on the same version: the client approves the content and a developer approves the release. Changing the task or its version makes earlier approvals stale. Delivery reports can be downloaded from the receipts list.",
+        "items": []
+      },
+      {
+        "title": "Conversations",
+        "body": "The workspace has a general conversation and channels. Owners and developers create channels; every member can read and post in them. Any two members can open a private conversation that only those two can see; it closes if one of them leaves the workspace. Replies go one level deep under a message.",
+        "items": []
+      },
+      {
+        "title": "Mentions",
+        "body": "When you post a message you can notify up to ten people who can see it. Each person sees their own mentions, newest unread first, and can mark them as read.",
+        "items": []
+      },
+      {
+        "title": "Files",
+        "body": "Members can upload private files to a workspace: text, Markdown, CSV, JSON, PDF, PNG and JPEG up to 10 MB each. Files are checked on upload and rejected when the contents do not match the type, contain archives or, for PDFs, scripts or actions. Files always download as attachments and are never shown as a page. Clients can delete their own files; owners and developers can delete any.",
+        "items": []
+      },
+      {
+        "title": "Live updates",
+        "body": "The control page refreshes when something in the workspace changes, usually within a second or two. If the connection drops it reconnects on its own and checks for changes every 30 seconds in the meantime.",
+        "items": []
+      },
+      {
+        "title": "Account security",
+        "body": "You can turn on two-step sign-in in the account panel: select Set up two-step sign-in, enter your password, scan the QR code with an authenticator app (or type the setup key), enter the six-digit code it shows, then save the recovery codes shown once. Each recovery code works once if you lose your authenticator. If codes are rejected, delete every SynqHarbor entry in your app, enter your password, choose Make a new key and scan again; also check that your phone's time is set automatically. Too many wrong codes lock sign-in: use a recovery code, or contact the operator if you have none. The account panel also lists every browser signed in to your account and lets you end any other session.",
+        "items": []
+      },
+      {
+        "title": "Getting help",
+        "body": "The help assistant answers questions about the site and your own workspace from these pages; it cannot take actions for you. For anything it cannot answer, use the contact page.",
+        "items": []
+      }
+    ],
+    "layout": "docs",
+    "visual": "grid"
+  },
+  {
     "slug": "docs/architecture",
     "label": "Architecture",
     "eyebrow": "ENGINEERING DOCUMENTATION",
@@ -651,7 +713,7 @@
     "sections": [
       {
         "title": "Trust boundaries",
-        "body": " This release requires explicit operator configuration, bounded permissions and verification against the intended operating environment.",
+        "body": "The browser talks only to the same-origin API. The API never executes submitted code; a separate worker calls the local model outside database transactions and runs candidate code in rootless gVisor with no network. PostgreSQL is the single source of truth, and row-level security limits the runtime role to the signed-in person's workspaces.",
         "items": []
       },
       {
@@ -661,7 +723,7 @@
       },
       {
         "title": "Operational boundaries",
-        "body": "Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote providers and external publishing connectors require additional engineering and authorization. Tenant RLS, administrator MFA and multi-region failover remain roadmap gates; application authorization and restricted database roles are the present boundary.",
+        "body": "Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote model providers and connectors beyond the GitHub review-branch connector require additional engineering and authorization. Multi-region failover remains a roadmap gate. Opt-in two-step sign-in and PostgreSQL tenant row-level security are implemented; application authorization, restricted database roles and row policies are the present boundary.",
         "items": []
       }
     ],
@@ -710,12 +772,12 @@
       },
       {
         "title": "Main threats and responses",
-        "body": " This release requires explicit operator configuration, bounded permissions and verification against the intended operating environment.",
+        "body": "Stolen sessions meet HttpOnly host-prefixed cookies, rotation, a visible session list and optional two-step sign-in. Cross-site writes need the exact origin and a CSRF token. Cross-tenant reads meet role checks and row-level security. Prompt injection cannot grant permissions, because people approve exact content. Model-written code runs in gVisor with no network or credentials. Uploads are type- and content-checked and always download as attachments.",
         "items": []
       },
       {
         "title": "Operator requirements",
-        "body": "Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Restrict operator access using MFA at the access provider where available; application administrator MFA remains a roadmap item. Application-level authorization is implemented; PostgreSQL tenant RLS is a planned additional defense. Disk/volume encryption, independent penetration testing, supply-chain attestation, automated privacy erasure and continuous capacity testing require deployment-specific qualification. No scanner result establishes blanket security certification.",
+        "body": "Use least-privilege service accounts and database roles, pinned SSH host keys, private database/inference listeners, maintained TLS, bounded logs, verified encrypted backups and tested restoration. Do not expose Ollama, PostgreSQL, Docker sockets or runner state to the Internet. Keep runtime secrets outside source, browser bundles, logs and command arguments. Every account can turn on TOTP two-step sign-in with recovery codes, and a setting can require it for workspace owners. Application-level authorization is backed by PostgreSQL row-level security on all 22 workspace tables. Row-level security guards against a missed application filter, not SQL injection or a compromised system-scope process. Disk/volume encryption, independent penetration testing, supply-chain attestation and continuous capacity testing are not yet qualified. No scanner result establishes blanket security certification.",
         "items": []
       },
       {
@@ -733,7 +795,7 @@
     "eyebrow": "ENGINEERING DOCUMENTATION",
     "title": "A million connections needs a workload.",
     "accent": "",
-    "description": "These are planning assumptions. Validate read/write mix, tenant skew, payload distribution, data size, cache hit ratio, event fan-out, geographic latency and burst duration before sizing. The current control UI polls every three s",
+    "description": "These are planning assumptions. Validate read/write mix, tenant skew, payload distribution, data size, cache hit ratio, event fan-out, geographic latency and burst duration before sizing. The control page already receives changes over an authorized event stream with replay and per-user limits; at one million connections that needs a dedicated event gateway with fan-out budgets and reconnect backoff.",
     "sections": [
       {
         "title": "Workload assumptions",
@@ -779,7 +841,7 @@
       },
       {
         "title": "Dependency and recovery limits",
-        "body": "The initial shared-host architecture has single-host/database dependency risk. Process restart and backups reduce recovery time but do not provide multi-zone failover. Local AI job latency has a separate queue/completion objective and must not make an otherwise healthy API appear ready for unlimited submissions. Initial proposed recovery objectives are RPO ≤24h and RTO ≤8h. Production timings and actual retained backup intervals must be recorded before claiming achieved recovery. A future multi-zone 99.9% objective allows 43m12s in 30 days and requires tested failover, dependency redundancy and funded operations. Reference: Google SRE: implementing SLOs, error-budget policy.",
+        "body": "One host and one database are the current failure domain; restarts and backups shorten recovery but do not provide failover. An external check runs every 15 minutes and alerts on failure, the API drains live connections for up to 15 seconds before restarting, and nightly encrypted backups are restore-tested. Recovery objectives are RPO 24h or less and RTO 8h or less. A future multi-zone 99.9% objective allows 43m12s in 30 days and requires tested failover, redundancy and funded operations.",
         "items": []
       }
     ],

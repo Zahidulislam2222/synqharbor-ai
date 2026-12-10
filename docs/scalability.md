@@ -15,7 +15,19 @@ One million simultaneous users is the future design envelope. Connected users, a
 | Initial interactive objective | p95 ≤500ms, p99 ≤1,500ms for a defined endpoint mix |
 | AI work | Separate admitted-job and token-throughput budgets; connected users do not imply one running model per user |
 
-These are planning assumptions. Validate read/write mix, tenant skew, payload distribution, data size, cache hit ratio, event fan-out, geographic latency and burst duration before sizing. The current control UI polls every three seconds and rechecks identity around private batches; at one million tabs this is unsuitable. Replace polling with authorized push/invalidation, cursor-based deltas, jitter and backoff before that stage. Preserve account-switch privacy guarantees.
+These are planning assumptions. Validate read/write mix, tenant skew, payload distribution, data size, cache hit ratio, event fan-out, geographic latency and burst duration before sizing. The control UI already receives changes over an authorized event stream with cursor replay, heartbeats, a maximum stream age and per-user and per-process connection limits (3 and 24 by default). While connected it polls only every 30 seconds as a safety net; while disconnected it polls every 3 seconds. At one million connections that stream needs a dedicated event gateway with fan-out budgets, reconnect jitter and backoff; the per-process limits in this release are sized for one host. Preserve account-switch privacy guarantees.
+
+## Current baseline
+
+| Measure | Value today |
+|---|---|
+| Deployment | One existing host: static frontend, API, worker, PostgreSQL 18 and local inference as isolated project services |
+| Load test | 10 requests/s for 60 s against public pages and health (599 requests): 0 errors, p95 between 357 and 441 ms |
+| Per-tenant controls | Task, run, source, upload and request quotas; bounded active runs; queue admission before model work |
+| Database | Restricted runtime role, row-level security, bounded connection pool, additive migrations |
+
+This baseline measures one host at one moment. It is a starting point for the staged
+qualification below, not a capacity figure for users.
 
 ## Architecture stages
 

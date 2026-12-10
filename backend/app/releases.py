@@ -7,9 +7,9 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sqlalchemy import Engine, select, update
-from sqlalchemy.orm import Session
 
 from .coordination import lock_workspace
+from .database import system_session
 from .models import (
     AgentRun,
     Approval,
@@ -21,6 +21,7 @@ from .models import (
     Task,
     now,
 )
+from .outbox import emit
 from .process import execute
 from .provider_errors import AgentFailure
 from .security import token_hash
@@ -30,6 +31,12 @@ from .settings import Settings
 class LocalRepository:
     def __init__(self, settings: Settings, path: Path | None = None) -> None:
         self.settings = settings.model_copy(update={"release_repository": path}) if path else settings
+
+    def repository(self) -> Path:
+        """The configured release repository; a missing one is the same failure git() reports."""
+        if self.settings.release_repository is None:
+            raise AgentFailure("release_target_unavailable")
+        return self.settings.release_repository
 
     def git(self, *arguments: str, strip: bool = True) -> str:
         config = self.settings
@@ -44,8 +51,8 @@ class LocalRepository:
         path = PurePosixPath(output_path)
         if path.is_absolute() or ".." in path.parts or ".git" in path.parts or output_path.startswith("-"):
             raise AgentFailure("invalid_release_path")
-        assert self.settings.release_repository is not None
-        root = self.settings.release_repository.resolve()
+        repository = self.repository()
+        root = repository.resolve()
         target = root / path
         if not target.resolve().is_relative_to(root) or any(
                 part.is_symlink() for part in [target, *target.parents] if part.is_relative_to(root)):
@@ -61,8 +68,8 @@ class LocalRepository:
         if "SynqHarbor release " + intent_id not in message:
             return None
         content = self.git("show", "HEAD:" + output_path, strip=False)
-        assert self.settings.release_repository is not None
-        actual = (self.settings.release_repository / output_path).read_bytes()
+        repository = self.repository()
+        actual = (repository / output_path).read_bytes()
         if token_hash(actual.decode()) != digest or content != actual.decode():
             raise AgentFailure("release_digest_mismatch")
         return {"target": "local_test_repository", "commit": self.git("rev-parse", "HEAD"),
@@ -92,8 +99,8 @@ class LocalRepository:
     def prepare_files(self, directory: Path, intent_id: str, snapshot: dict[str, Any],
                       files: dict[str, str]) -> tuple[str, bytes]:
         """Commit with the actual hooks in a disposable clone, leaving target untouched."""
-        assert self.settings.release_repository is not None
-        root = self.settings.release_repository.resolve()
+        repository = self.repository()
+        root = repository.resolve()
         hooks = Path(self.git("config", "--path", "--default", ".git/hooks", "--get", "core.hooksPath"))
         hooks = hooks if hooks.is_absolute() else root / hooks
         if not (hooks / "pre-commit").is_file() or not os.access(hooks / "pre-commit", os.X_OK):
@@ -131,8 +138,8 @@ class LocalRepository:
     def publish_files(self, snapshot: dict[str, Any], files: dict[str, str],
                       commit: str, index: bytes) -> None:
         """CAS the target ref before installing bytes, holding Git's native index lock."""
-        assert self.settings.release_repository is not None
-        root = self.settings.release_repository
+        repository = self.repository()
+        root = repository
         lock = root / ".git/index.lock"
         # Preserve the operator's existing index access policy, including a
         # read-only ACL for an API snapshot identity distinct from the writer.
@@ -180,8 +187,8 @@ class LocalRepository:
         for path, expected in files.items():
             # snapshot validates live path/symlink and a clean worktree as well.
             actual = self.snapshot(path)["source"]
-            assert self.settings.release_repository is not None
-            if actual != expected or (self.settings.release_repository / path).read_bytes() != expected.encode("utf-8"):
+            repository = self.repository()
+            if actual != expected or (repository / path).read_bytes() != expected.encode("utf-8"):
                 raise AgentFailure("release_digest_mismatch")
             hashes[path] = token_hash(actual)
         return {"target": snapshot["target"], "commit": self.git("rev-parse", "HEAD"),
@@ -189,8 +196,8 @@ class LocalRepository:
 
     def apply_files(self, intent_id: str, snapshot: dict[str, Any],
                     files: dict[str, str], digest: str) -> dict[str, Any]:
-        assert self.settings.release_repository is not None
-        root = self.settings.release_repository
+        repository = self.repository()
+        root = repository
         # Historical multi-file snapshots pinned the base but predate ref names.
         snapshot = {**snapshot, "ref": snapshot.get("ref") or self.git("symbolic-ref", "--quiet", "HEAD")}
         with (root / ".git/synqharbor-release.lock").open("a") as lock:
@@ -220,10 +227,10 @@ class LocalRepository:
 
 
 def process_release(engine: Engine, settings: Settings) -> bool:
-    if not settings.release_repository and not settings.repository_targets:
+    if not settings.release_repository and not settings.repository_targets and not settings.github_targets:
         return False
     # A crashed applying action is reconciled, never blindly replayed.
-    with Session(engine) as db, db.begin():
+    with system_session(engine) as db, db.begin():
         intent = db.scalar(select(ReleaseIntent).where(
             (ReleaseIntent.status == "queued") | ((ReleaseIntent.status == "applying") &
                                                   (ReleaseIntent.lease_until < now())))
@@ -239,6 +246,7 @@ def process_release(engine: Engine, settings: Settings) -> bool:
                              .returning(ReleaseIntent.id))
         if changed.scalar_one_or_none() is None:
             return False
+        emit(db, intent.workspace_id, ReleaseIntent.__tablename__)  # Core UPDATE above
         delivery = db.get(Delivery, intent.delivery_id)
         run = db.get(AgentRun, intent.run_id)
         artifact = db.get(Artifact, delivery.artifact_id) if delivery else None
@@ -251,14 +259,14 @@ def process_release(engine: Engine, settings: Settings) -> bool:
         snapshot = run_inputs["repository"]
         artifact_id, run_id = artifact.id, run.id
     status, error, proof = "uncertain", None, {}
-    repository = LocalRepository(settings)
+    repository: Any = LocalRepository(settings)
     try:
         from .operations import execution_allowed, recheck_sources
 
         # Control endpoints and the host grant tool take this same database lock.
         # Keep it until Git verification ends: a stop/revocation either commits
         # first and blocks the action, or acknowledges after the action finishes.
-        with Session(engine) as db, db.begin():
+        with system_session(engine) as db, db.begin():
             lock_workspace(db, workspace_id)
             current = db.get(ReleaseIntent, intent_id)
             if not current or current.status != "applying" or current.lease_until != lease_until:
@@ -267,11 +275,11 @@ def process_release(engine: Engine, settings: Settings) -> bool:
             recheck_sources(db, workspace_id, run_inputs)
             files = None
             if "target" in snapshot:
-                from .repositories import patch_files, run_profile, target_path
+                from .repositories import patch_files, repository_for, run_profile
 
                 profile = run_profile(db, settings, workspace_id, snapshot)
                 files = patch_files(content, profile, snapshot["commit"], snapshot["scope_hash"])
-                repository = LocalRepository(settings, target_path(settings, snapshot["target"]))
+                repository = repository_for(settings, snapshot["target"])
             if uncertain:
                 existing = (repository.reconcile_files(intent_id, snapshot, files, digest) if files is not None
                             else repository.reconcile(intent_id, digest, snapshot["output_path"]))
@@ -304,23 +312,29 @@ def process_release(engine: Engine, settings: Settings) -> bool:
                      "invalid_release_path", "release_security_hook_missing", "release_target_busy", "release_preparation_failed",
                      "repository_permission_revoked", "repository_scope_changed", "repository_unavailable",
                      "workspace_stopped", "source_permission_revoked", "permission_revoked",
-                     "patch_scope_mismatch", "patch_base_mismatch", "invalid_patch", "patch_not_canonical"}:
+                     "patch_scope_mismatch", "patch_base_mismatch", "invalid_patch", "patch_not_canonical",
+                     # GitHub errors raised before the branch ref is created leave nothing visible.
+                     "repository_timeout", "repository_rejected", "repository_context_limit",
+                     "repository_rate_limited"}:
             status = "failed"
         if uncertain:
             # Revocation or an operator stop must never turn an unknown external
-            # outcome into a definite failure. Reconciliation performs no writes.
+            # outcome into a definite failure. Reconciliation writes no content (a GitHub
+            # target may open the missing pull request for its already-published branch).
             status = "uncertain"
         # No retry of an external action with uncertain acceptance.
     except Exception:
         error = "release_outcome_uncertain"
-    with Session(engine) as db, db.begin():
+    with system_session(engine) as db, db.begin():
         task = db.scalar(select(Task).where(Task.id == task_id).with_for_update())
         result = db.execute(update(ReleaseIntent).where(ReleaseIntent.id == intent_id,
                                                ReleaseIntent.status == "applying",
                                                ReleaseIntent.lease_until == lease_until)
                    .values(status=status, error_code=error, receipt=proof, lease_until=None)
-                   .returning(ReleaseIntent.id))
-        if result.scalar_one_or_none() is not None:
+                   .returning(ReleaseIntent.workspace_id))
+        settled_workspace = result.scalar_one_or_none()
+        if settled_workspace is not None:
+            emit(db, settled_workspace, ReleaseIntent.__tablename__)  # Core UPDATE above
             if task and status in {"succeeded", "failed"}:
                 task.status = "complete" if status == "succeeded" else "review"
                 task.revision += 1
