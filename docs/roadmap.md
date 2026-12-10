@@ -16,7 +16,7 @@ make **72 specified scenarios/gates**. These are requirements, not a count of pa
 | Phase | Delivered and deployed | Remaining before full closure |
 |---|---|---|
 | 1 Foundation | Website, control API/UI, typed settings, migrations, CI, security scanning, versioned deployments with parity checks, PostgreSQL 18 | Container/IaC reports, SBOMs and signed provenance; clean-host recreation |
-| 2 Identity and tenancy | Sessions, invitations, roles, revocation, TOTP two-step sign-in with QR setup and recovery codes, session list, row-level security on all 22 workspace tables | Owner two-step enforcement (after owner enrollment), self-service account recovery |
+| 2 Identity and tenancy | Sessions, invitations, roles, revocation, TOTP two-step sign-in with QR setup and recovery codes, required for workspace owners, session list, row-level security on all 22 workspace tables | Self-service account recovery and step-up checks for sensitive actions |
 | 3 Collaboration | Tasks, messages, channels, private conversations, threads, mentions, live updates with replay | Older-client compatibility matrix |
 | 4 Artifacts and files | Immutable versions, exact approvals, receipts, private file uploads with content checks and quotas | Isolated rendered views of artifacts |
 | 5 Execution | Pinned local AI, separate review, protected gVisor Python tests, help assistant built and switched off | A model that passes the assistant evaluation; broader runtimes and held-out quality/performance sets |

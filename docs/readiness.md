@@ -17,7 +17,7 @@ Status as of 2026-12-10.
 | Automated backend behavior | Verified | 194 cases on SQLite and 199 on dedicated PostgreSQL 18 (row-level security, authorization, stale/duplicate decisions, revocation, worker fencing, erasure, schedules, GitHub connector, uploads); hosted CI runs the same suites |
 | Automated frontend behavior | Verified | 30 regression cases, TypeScript, lint and static export; includes the CSRF header on body-less writes |
 | Tenant isolation in the database | Verified | Row-level security on all 22 workspace tables, checked live at migration 0012; the runtime role cannot bypass it |
-| Two-step sign-in (TOTP, recovery codes) | Verified | Implemented and live; enforcement for owners stays off until the owner enrolls, so admin MFA is not yet required |
+| Two-step sign-in (TOTP, recovery codes) | Verified | Implemented and live; since 2026-12-10 the production setting requires it for workspace owners: an owner without it cannot change anything until enrolled |
 | Permanent source erasure | Verified | Live check: a cited run was scrubbed, nothing remained visible and the off-database log gained an owner-only entry; the log is copied nightly and pulled off-host. Replay after a real host-loss restore is Unverified |
 | Scheduled drafts | Verified | Live check: a slot fired exactly one draft; DST, overlap, catch-up and failure isolation are covered by automated tests |
 | GitHub delivery connector | Verified | Live on the dedicated test repository: review branch and pull request, signed webhook reported the merge; the target branch is never written |

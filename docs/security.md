@@ -51,7 +51,7 @@ rewrap-mfa-secrets --old-secret-stdin` (previous secret on a protected pipe) whi
 API is still stopped, then restart the API. Restarting first makes every enrolled user
 fail with `mfa_reenrollment_required` until the rewrap runs. The command is safe to
 re-run and reports any secret it cannot read. `SH_MFA_REQUIRED_FOR_OWNERS` (default off) blocks workspace-owner
-changes until the owner enrolls; turn it on only after every owner has enrolled.
+changes until the owner enrolls; turn it on only after every owner has enrolled. It is on in the hosted production deployment since 2026-12-10.
 When both the authenticator and the recovery codes are lost, an operator verifies the
 person out of band and runs `python -m app.manage reset-mfa --email USER_EMAIL`. It
 turns two-step sign-in off, ends every session of that account and disables the

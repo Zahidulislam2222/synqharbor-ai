@@ -54,7 +54,7 @@ Accounts use Argon2 password hashing and passwords of 12 to 128 characters. Sess
 
 Every write must come from the exact configured origin and carry a valid CSRF token, including writes with no request body. Private responses are marked no-store so shared caches never keep account or workspace data. A per-session request budget limits abuse behind the reverse proxy.
 
-Two-step sign-in: any account can turn on TOTP. Setup asks for the password, shows a QR code (or a typed key) and confirms a six-digit code before saving. Ten single-use recovery codes are shown once. After ten consecutive wrong codes, authenticator codes are refused until a recovery code succeeds or the operator resets two-step sign-in. Secrets are stored encrypted and can be re-encrypted after a key rotation. A setting can require two-step sign-in for workspace owners; it will be switched on after the owner account enrolls.
+Two-step sign-in: any account can turn on TOTP. Setup asks for the password, shows a QR code (or a typed key) and confirms a six-digit code before saving. Ten single-use recovery codes are shown once. After ten consecutive wrong codes, authenticator codes are refused until a recovery code succeeds or the operator resets two-step sign-in. Secrets are stored encrypted and can be re-encrypted after a key rotation. Production requires two-step sign-in for workspace owners: an owner who has not enrolled cannot change anything until they do.
 
 Session list: each person can see every browser signed in to their account, with a start time and a short browser label, and end any other session.
 
@@ -200,7 +200,7 @@ Not yet demonstrated: recovery onto a completely new host after total host loss.
 The ten-phase build plan delivers in vertical increments. Every phase coordinates frontend, backend, agent and integration, infrastructure and quality work, and ships with a rollback path. Every phase has a deployed increment; none is marked fully closed while qualification work remains.
 
 1. Foundation: delivered: website, API, CI, scanning and versioned deployments. Next: container and IaC reports, SBOMs, signed provenance and clean-host recreation.
-2. Identity and tenancy: delivered: two-step sign-in, session list and row-level security. Next: required owner two-step sign-in and self-service recovery.
+2. Identity and tenancy: delivered: two-step sign-in (required for owners), session list and row-level security. Next: self-service recovery.
 3. Collaboration: delivered: conversations, threads, mentions and live updates. Next: an older-client compatibility matrix.
 4. Artifacts and files: delivered: exact approvals and checked private uploads. Next: isolated rendered artifact views.
 5. Execution: delivered: local AI, separate review, sandboxed tests and the help assistant, which is switched off. Next: a model that passes the assistant evaluation.
