@@ -29,7 +29,7 @@ a deliberate current architecture choice, not a failed implementation.
 | 5 | Workspace invitations and role checks | Implemented with scoped membership/expiry/replay checks; [routes](../backend/app/main.py), [tests](../backend/tests/test_platform.py) | Broader tenant policy qualification; phase 2 |
 | 6 | Session/member revocation and workspace stop | Implemented; [operations](../backend/app/operations.py), [regressions](../backend/tests/test_operations.py) | Full operational drills/telemetry; phases 2, 9 |
 | 7 | Managed account enrollment | Implemented; public registration is closed for current operation; [operator account tests](../backend/tests/test_operator_account.py) | Email verification/public self-service qualification remains future; phase 2 |
-| 8 | Admin MFA and self-service recovery | Opt-in TOTP two-step sign-in with single-use recovery codes, lockout, operator reset, operator password replacement and secret re-encryption deployed on 2026-12-05 after automated HTTP/operator tests (including PostgreSQL CI), a local browser flow and an end-to-end production HTTPS check; workspace owners are not yet required to enroll. Self-service password recovery remains future | Owner enrollment, then turning on the owner policy; step-up for sensitive actions; phase 2 |
+| 8 | Admin MFA and self-service recovery | Opt-in TOTP two-step sign-in with single-use recovery codes, lockout, operator reset, operator password replacement and secret re-encryption deployed on 2026-12-05 after automated HTTP/operator tests (including PostgreSQL CI), a local browser flow and an end-to-end production HTTPS check; since 2026-12-10 production requires it for workspace owners. Self-service password recovery remains future | Step-up for sensitive actions and self-service recovery; phase 2 |
 | 9 | Database tenant RLS | Implemented in migration 0004: row policies on every workspace table for the restricted runtime role, a transaction-local tenant binding reset per pooled connection, explicit system scope for worker/operator paths; [RLS tests](../backend/tests/test_tenant_rls.py) run on PostgreSQL | Query-plan check on representative data; users/session tables stay account-scoped; phase 2 |
 | 10 | PostgreSQL ledger and migrations | Implemented in scoped release; [database](../backend/app/database.py), [schema tests](../backend/tests/test_database.py), recorded restart/restore | Broader clean-host and version compatibility; phases 1, 9 |
 | 11 | Workspace messages | Implemented; [message records](../backend/app/models.py) and [HTTP route/tests](../backend/tests/test_platform.py) | This is human workspace messaging, not a help chatbot; phase 3 |
@@ -126,7 +126,7 @@ lint, security scans, live HTTPS checks of the new features and source/live file
 parity. Signed-in browser runs of the panels added after 2026-12-05 are not yet
 recorded; their live checks ran through the API.
 
-Next: owner two-step enforcement, customer-data legal review, telemetry and
+Next: customer-data legal review, telemetry and
 dashboards, a host-loss recovery drill and staged capacity tests, then retrieval,
 product memory and further connectors against their own criteria. No phase is
 marked fully closed. See the [build plan](../BUILD-PLAN.md),
