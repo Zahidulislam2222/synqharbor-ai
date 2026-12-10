@@ -14,7 +14,7 @@ from .database import system_session
 from .models import AgentRun, Artifact, AuditEvent, KnowledgeSource, Membership, RunEvent, Task, now
 from .outbox import emit
 from .provider import Provider
-from .provider_errors import AgentFailure
+from .provider_errors import AgentFailure, CandidateError
 from .repositories import canonical_patch, run_profile
 from .security import token, token_hash
 from .settings import Settings
@@ -201,11 +201,16 @@ class Worker:
                     return
                 except AgentFailure as exc:
                     attempt["error_code"] = str(exc)
+                    kind = exc.kind if isinstance(exc, CandidateError) else None
+                    if kind:
+                        attempt["candidate_error"] = kind
                     if (str(exc) not in {"protected_tests_failed", "review_rejected", "invalid_model_output"}
                             or iteration + 1 >= self.settings.max_builder_iterations):
                         raise
                     data["previous_candidate"] = attempt.get("candidate")
                     data["feedback"] = {"code": str(exc), "review": attempt.get("review")}
+                    if kind:
+                        data["feedback"]["candidate_error"] = kind
                     self.checkpoint(assignment, "builder.correction_requested")
         except AgentFailure as exc:
             self.fail(assignment, str(exc), evidence)

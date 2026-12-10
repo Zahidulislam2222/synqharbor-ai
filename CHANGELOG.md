@@ -8,6 +8,7 @@ each schema release took an encrypted backup first.
 ### 2026-12-10
 
 - Corrected the homepage answers, which still described the browser-only release; a test now guards them.
+- Coding runs: when AI-written code crashes inside the sandbox (for example a missing import), the run now gets a correction round with the error type instead of stopping; real infrastructure failures still stop the run.
 - Fixed file deletion from the control page: body-less writes now always carry the CSRF token (regression test added).
 - Added an external uptime check every 15 minutes with email alerts on failure.
 - The API now waits up to 15 seconds for open live-update connections before a restart.
