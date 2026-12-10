@@ -1,4 +1,6 @@
 """Runs inside an empty gVisor rootfs; no expected answers or host credentials."""
+import builtins
+import io
 import json
 import resource
 import sys
@@ -7,6 +9,29 @@ from importlib import import_module
 from importlib.machinery import FrozenImporter, ModuleSpec, PathFinder
 from pathlib import Path
 from typing import Any
+
+# Protocol constant shared with app/runner.py (the guest cannot import the app).
+CANDIDATE_ERROR = "__synqharbor_candidate_error__"
+
+
+def candidate_error(exc: BaseException) -> dict[str, str]:
+    """Only a built-in exception type name leaves the guest: no message, traceback or values.
+    Candidate-defined classes become "Exception", so the name cannot carry text of the candidate's choosing."""
+    try:
+        kind = type(exc).__name__
+        known = isinstance(kind, str) and isinstance(getattr(builtins, kind, None), type) \
+            and issubclass(getattr(builtins, kind), BaseException) and type(exc) is getattr(builtins, kind)
+    except Exception:  # a hostile metaclass must not crash the harness
+        known = False
+    return {CANDIDATE_ERROR: kind if known else "Exception"}
+
+
+def encode_result(result: Any) -> str:
+    """Serialise the candidate's return value; an unserialisable value is a failed case, not a crash."""
+    try:
+        return json.dumps(result)
+    except Exception as exc:  # sets, circular or very deep structures, hostile __iter__/items
+        return json.dumps(candidate_error(exc))
 
 
 def project_roots(files: Iterable[str]) -> set[str]:
@@ -49,8 +74,16 @@ def invoke_project(directory: str, entrypoint: str, value: Any) -> Any:
     for name in tuple(sys.modules):
         if name.split(".", 1)[0] in roots:
             del sys.modules[name]
-    module = import_module(module_name)
-    return getattr(module, function)(value)
+    # Configuration and protocol errors above stay fatal; only the candidate's
+    # own import and call are reported as a failed case the builder can correct.
+    real, sys.stdout = sys.stdout, io.StringIO()  # candidate print() must not corrupt the result channel
+    try:
+        module = import_module(module_name)
+        return getattr(module, function)(value)
+    except Exception as exc:  # candidate code is untrusted; any failure is a failed case
+        return candidate_error(exc)
+    finally:
+        sys.stdout = real
 
 
 def main() -> None:
@@ -61,7 +94,7 @@ def main() -> None:
                          (resource.RLIMIT_FSIZE, inputs["output"])]:
         resource.setrlimit(limit, (value, value))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    encode, write = json.dumps, sys.stdout.write
+    encode, write = encode_result, sys.stdout.write
     result = invoke_project("/app/project", inputs["entrypoint"], inputs["value"])
     write(encode(result))
 

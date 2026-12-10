@@ -7,10 +7,12 @@ from pathlib import Path
 
 from .agent_contracts import Fixture, RepositoryProfile
 from .process import execute
-from .provider_errors import AgentFailure
+from .provider_errors import AgentFailure, CandidateError
 from .settings import Settings
 
 CLEANUP_REQUIRED = "cleanup-required"
+# Protocol constant shared with runner/harness.py inside the guest.
+CANDIDATE_ERROR = "__synqharbor_candidate_error__"
 
 class CodeRunner:
     def __init__(self, settings: Settings) -> None:
@@ -108,6 +110,8 @@ class CodeRunner:
             # Expectations never enter the sandbox or model context. A fresh process
             # is used for every case; candidate code cannot alter the host's verdict.
             actual = self.invoke(files, case.input, entrypoint)
+            if isinstance(actual, dict) and set(actual) == {CANDIDATE_ERROR}:
+                raise CandidateError(actual[CANDIDATE_ERROR])
             if json.dumps(actual, sort_keys=True) != json.dumps(case.expected, sort_keys=True):
                 raise AgentFailure("protected_tests_failed")
             passed += 1
