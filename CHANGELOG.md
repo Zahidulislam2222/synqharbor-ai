@@ -4,6 +4,8 @@
 
 - Added a GitHub delivery connector: an approved delivery for a GitHub target becomes a review branch and a pull request (the target branch is never written); signed, deduplicated webhooks report the review state (migration 0010).
 - Added a "Using your workspace" guide page, also used by the help assistant.
+- Added permanent source erasure for workspace owners: the text is removed from the source, run inputs and run records, and reapplied after any backup restore (migration 0011).
+- Added schedules: recurring draft runs at a local time and weekdays, exactly once per slot, with overlap skipping, bounded catch-up and daylight-saving handling (migration 0012).
 
 ## Updates 2026-12-09 (version string still 0.3.0)
 

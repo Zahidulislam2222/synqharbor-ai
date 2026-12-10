@@ -625,6 +625,103 @@
     "title": "RunInput",
     "type": "object"
    },
+   "ScheduleInput": {
+    "additionalProperties": false,
+    "properties": {
+     "criteria": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Criteria",
+      "type": "array"
+     },
+     "description": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Description",
+      "type": "string"
+     },
+     "hour": {
+      "maximum": 23.0,
+      "minimum": 0.0,
+      "title": "Hour",
+      "type": "integer"
+     },
+     "minute": {
+      "maximum": 59.0,
+      "minimum": 0.0,
+      "title": "Minute",
+      "type": "integer"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "source_ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Source Ids",
+      "type": "array"
+     },
+     "timezone": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone"
+     },
+     "title": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     },
+     "weekdays": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 7,
+      "minItems": 1,
+      "title": "Weekdays",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "title",
+     "criteria",
+     "hour",
+     "minute",
+     "weekdays"
+    ],
+    "title": "ScheduleInput",
+    "type": "object"
+   },
+   "ScheduleState": {
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "ScheduleState",
+    "type": "object"
+   },
    "SourceInput": {
     "additionalProperties": false,
     "properties": {
@@ -2515,6 +2612,200 @@
      }
     },
     "summary": "Cancel"
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/schedules": {
+   "get": {
+    "operationId": "list_schedules_api_v1_workspaces__workspace_id__schedules_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response List Schedules Api V1 Workspaces  Workspace Id  Schedules Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Schedules"
+   },
+   "post": {
+    "operationId": "create_schedule_api_v1_workspaces__workspace_id__schedules_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScheduleInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Schedule Api V1 Workspaces  Workspace Id  Schedules Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Schedule"
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/schedules/{schedule_id}": {
+   "delete": {
+    "operationId": "delete_schedule_api_v1_workspaces__workspace_id__schedules__schedule_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "schedule_id",
+      "required": true,
+      "schema": {
+       "title": "Schedule Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Schedule"
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/schedules/{schedule_id}/state": {
+   "post": {
+    "operationId": "set_state_api_v1_workspaces__workspace_id__schedules__schedule_id__state_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "schedule_id",
+      "required": true,
+      "schema": {
+       "title": "Schedule Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScheduleState"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Set State Api V1 Workspaces  Workspace Id  Schedules  Schedule Id  State Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set State"
    }
   },
   "/api/v1/workspaces/{workspace_id}/sources": {

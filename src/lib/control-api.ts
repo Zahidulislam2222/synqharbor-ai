@@ -18,12 +18,15 @@ export function endsSession(reason: unknown, live: boolean): boolean {
 
 export async function request<T>(path: string, csrf: string, body?: unknown, method?: string): Promise<T> {
   let response: Response;
+  const verb = method ?? (body === undefined ? "GET" : "POST");
+  const headers: Record<string, string> = verb === "GET" ? {} : { "X-CSRF-Token": csrf };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   try {
     response = await fetch(control.apiPrefix + path, {
-      method: method ?? (body === undefined ? "GET" : "POST"),
+      method: verb,
       credentials: "same-origin", cache: "no-store",
       signal: AbortSignal.timeout(control.requestTimeoutMilliseconds),
-      headers: body === undefined ? {} : { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch { throw new ApiError("unavailable", 0); }

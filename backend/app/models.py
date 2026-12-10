@@ -304,6 +304,28 @@ class Erasure(Base):
     erased_at: Mapped[int] = mapped_column(BigInteger, default=now)
 
 
+class Schedule(Base):
+    """A recurring draft run (see app/schedules.py for slot and delivery semantics)."""
+    __tablename__ = "schedules"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identity)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    title: Mapped[str] = mapped_column(String(100))
+    description: Mapped[str] = mapped_column(Text, default="")
+    criteria: Mapped[list[str]] = mapped_column(JSON, default=list)
+    source_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    hour: Mapped[int] = mapped_column(Integer)
+    minute: Mapped[int] = mapped_column(Integer)
+    weekdays: Mapped[list[int]] = mapped_column(JSON)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    next_run_at: Mapped[int] = mapped_column(BigInteger, index=True)
+    last_slot: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    last_outcome: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+
+
 class RepositoryGrant(Base):
     __tablename__ = "repository_grants"
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)

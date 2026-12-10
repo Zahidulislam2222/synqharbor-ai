@@ -45,6 +45,7 @@ from .models import (
 from .operations import install_operations
 from .provider import Provider
 from .rooms import DIRECT_AUDIT_PREFIX, install_room_routes, record_mentions
+from .schedules import install_schedule_routes
 from .schemas import (
     TEXT_MAX,
     AcceptInvitation,
@@ -666,6 +667,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     install_room_routes(app, config, database, actor, member, audit, reject)
     install_file_routes(app, config, database, actor, member, audit, reject)
     install_github_routes(app, config, engine)
+    install_schedule_routes(app, config, database, actor, member)
     install_assistant_routes(app, config, database, session_record, throttle, reject, bind_tenant,
                              provider)
     if config.frontend_directory:

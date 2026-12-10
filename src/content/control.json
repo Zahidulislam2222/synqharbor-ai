@@ -113,7 +113,8 @@
     "name_taken": "A file with that name already exists in this workspace.",
     "body_limit": "That is too large to send. Files can be up to 10 MB.",
     "upload_timeout": "The upload took too long. Check your connection and try again.",
-    "erasure_unavailable": "Permanent erasure is not configured on this server. Contact the operator."
+    "erasure_unavailable": "Permanent erasure is not configured on this server. Contact the operator.",
+    "schedule_days_required": "Choose at least one day."
   },
   "repository": "Approved repository scope",
   "noRepository": "No repository selected",
@@ -215,5 +216,52 @@
     "formerMember": "Former member"
   },
   "pullRequest": "Open pull request on GitHub",
-  "reviewStatus": "Review"
+  "reviewStatus": "Review",
+  "schedules": {
+    "heading": "Schedules",
+    "note": "A schedule creates one task and one draft at each chosen time. Drafts still need the client's and a developer's approval; nothing is sent anywhere. If a draft from the same schedule is still running, that time is skipped; after an outage only the most recent missed time runs, and only if it is not too late.",
+    "none": "No schedules yet.",
+    "name": "Schedule name",
+    "title": "Task title",
+    "description": "Task description",
+    "time": "Time",
+    "weekdaysLabel": "Days",
+    "days": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ],
+    "timezone": "Time zone (IANA name)",
+    "defaultZone": "server default",
+    "create": "Create schedule",
+    "pause": "Pause",
+    "resume": "Resume",
+    "delete": "Delete",
+    "deleteNamed": "Delete schedule {name}",
+    "next": "next run",
+    "paused": "paused",
+    "last": "last",
+    "criteria": "Acceptance criteria (one per line)",
+    "pauseNamed": "Pause schedule {name}",
+    "resumeNamed": "Resume schedule {name}",
+    "loadFailed": "Schedules could not be loaded.",
+    "outcomes": {
+      "started": "draft started",
+      "missed": "missed (too late or several times passed)",
+      "skipped_overlap": "skipped: previous draft still running",
+      "skipped_stopped": "skipped: workspace stopped",
+      "skipped_source": "skipped: a source was removed or is too large",
+      "skipped_unavailable": "skipped: model service not configured",
+      "skipped_limit": "skipped: workspace task or run limit reached",
+      "skipped_queue": "skipped: too many drafts queued",
+      "disabled_permission": "paused: its creator is no longer an owner or developer",
+      "duplicate": "already started",
+      "error": "skipped after an error"
+    },
+    "yourTime": "your time"
+  }
 }

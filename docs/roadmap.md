@@ -2,7 +2,8 @@
 
 The current release implements the frontend and bounded authenticated drafting/review
 and Python coding/test/approved-Git workflows. Production evidence is recorded per
-release. General connectors, autonomous scheduling,
+release. Scheduled drafts (results still need both approvals) and a GitHub review-branch
+connector are implemented; further connectors, unattended external actions,
 customer-data legal readiness and large-scale capacity remain explicit gates.
 See [core workflows](core-engine.md) and [release acceptance](release-checklist.md).
 
@@ -24,7 +25,7 @@ These are requirements, not a count of passing tests.
 | 5 Execution | Pinned local AI, separate review and protected gVisor Python tests | Remote runner pairing, held-out quality/performance qualification and broader runtimes |
 | 6 Delivery | Operator-granted local Git publication with exact-byte and uncertain-outcome checks | GitHub API/webhooks, isolated artifact destination and customer deployment connectors |
 | 7 Knowledge and memory | Selected task-source snapshots/citations; private developer memory exists separately | Assistant/session and selected persistent product-memory controls, ingestion/search, provenance/expiry/correction/deletion/restore and optional evaluated embeddings |
-| 8 Business workflows | Shared execution/drafting/review/approval primitives | Accountability/content packs, schedules, versioned skills and optional qualified MCP |
+| 8 Business workflows | Shared execution/drafting/review/approval primitives; schedules for recurring drafts | Accountability/content packs, versioned skills and optional qualified MCP |
 | 9 Operations | Health/logs/events, manual encrypted off-host archive and isolated restore | Scheduled backups/alerts, telemetry/dashboards, load/failure tests, clean-host recovery and handover |
 | 10 Qualification | Scoped operator-managed 0.3.0 release and public documentation | Customer-data legal/contractual gates, broader audit, operated uptime and staged capacity |
 

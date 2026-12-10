@@ -10,7 +10,7 @@ export const control = {
   uploadTimeoutMilliseconds: 120000,
   // Mirrors the server allowlist (SH_UPLOAD_TYPES); the server decides.
   uploadAccept: ".txt,.md,.csv,.json,.pdf,.png,.jpg,.jpeg",
-  limits: { name: 80, title: 100, text: 4000, sourceBytes: 4000, passwordMin: 12, passwordMax: 128, mentions: 10, uploadBytes: 10485760 },
+  limits: { name: 80, title: 100, text: 4000, sourceBytes: 4000, passwordMin: 12, passwordMax: 128, mentions: 10, uploadBytes: 10485760, zone: 64 },
   endpoints: {
     session: "/auth/session", register: "/auth/register", login: "/auth/login",
     logout: "/auth/logout", workspaces: "/workspaces", capabilities: "/capabilities",

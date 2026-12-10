@@ -8,7 +8,7 @@ Git preparation occurs in an isolated clone with installed hooks. Publication co
 
 Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote providers and external publishing connectors require additional engineering and authorization. Multi-region failover remains a roadmap gate. Opt-in two-step sign-in and PostgreSQL tenant row-level security are implemented; application authorization, restricted database roles and row policies are the present boundary.
 
-The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. General connectors, autonomous scheduling, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
+The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. Scheduled drafts (results still need both approvals) and a GitHub review-branch connector are implemented; further connectors, unattended external actions, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
 
 The authoritative detailed roadmap is BUILD-PLAN.md, which retains ten phases, five parallel workstreams per phase, deploy/rollback gates and the 57 original acceptance scenarios. Current additional gates and implementation statuses are maintained in that plan. A specified scenario is not a passing test.
 
@@ -174,7 +174,7 @@ Keep the previous release, proxy/service configuration and encrypted database ba
 
 # Page 12 — Roadmap, licensing and qualification
 
-The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. General connectors, autonomous scheduling, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
+The current release implements the frontend and bounded authenticated drafting/review and Python coding/test/approved-Git workflows. Production evidence is recorded per release. Scheduled drafts (results still need both approvals) and a GitHub review-branch connector are implemented; further connectors, unattended external actions, customer-data legal readiness and large-scale capacity remain explicit gates. See core workflows and release acceptance.
 
 The authoritative detailed roadmap is BUILD-PLAN.md, which retains ten phases, five parallel workstreams per phase, deploy/rollback gates and the 57 original acceptance scenarios. Current additional gates and implementation statuses are maintained in that plan. A specified scenario is not a passing test.
 

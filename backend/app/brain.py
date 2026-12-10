@@ -1,5 +1,6 @@
 """Durable dispatch and fenced publication; external work stays outside transactions."""
 import json
+import logging
 from dataclasses import dataclass
 from difflib import unified_diff
 from typing import Any
@@ -271,10 +272,17 @@ class Worker:
             event(db, run, "run.failed")
 
     def once(self) -> bool:
+        from .schedules import process_schedules
+
+        try:
+            scheduled = process_schedules(self.engine, self.settings) > 0
+        except Exception:  # e.g. the database is briefly unavailable; people's runs still go first
+            logging.getLogger(__name__).exception("schedule pass failed")
+            scheduled = False
         assignment = claim(self.engine, self.settings)
         if assignment is None:
             from .releases import process_release
 
-            return process_release(self.engine, self.settings)
+            return process_release(self.engine, self.settings) or scheduled
         self.process(assignment)
         return True

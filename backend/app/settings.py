@@ -1,4 +1,5 @@
 """The sole owner of environment-dependent backend configuration."""
+import functools
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -22,6 +23,29 @@ def loopback_test_api(url: str) -> bool:
     return (parts.scheme == "http" and parts.hostname == "127.0.0.1" and port is not None
             and not parts.username and not parts.password and parts.path in {"", "/"}
             and not parts.query and not parts.fragment and "@" not in parts.netloc)
+
+
+NOT_ZONES = frozenset({"Factory", "localtime", "posixrules"})  # tz database files, not places
+
+
+@functools.cache
+def known_zones() -> frozenset[str]:
+    from zoneinfo import available_timezones
+
+    return frozenset(available_timezones()) - NOT_ZONES
+
+
+def checked_zone(value: str) -> str:
+    """An IANA zone name that names a place and loads here; ValueError otherwise."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    if value not in known_zones():
+        raise ValueError("unknown time zone")
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError("unknown time zone") from exc
+    return value
 
 
 class GitHubTarget(BaseModel):
@@ -105,6 +129,13 @@ class Settings(BaseSettings):
     # restores with `python -m app.manage reapply-erasures`.
     erasure_log: Path | None = None
     erased_source_label: str = "Erased source"
+    # Scheduled drafting runs (app/schedules.py).
+    max_schedules: int = 20
+    schedule_default_timezone: str = "Asia/Dhaka"
+    schedule_catch_up_seconds: int = 3600
+    schedule_batch: int = 20
+    # Appended to a scheduled task's title (strftime, in the schedule's zone).
+    schedule_title_format: str = " · %Y-%m-%d %H:%M"
     upload_max_bytes: int = 10485760
     upload_workspace_bytes: int = 209715200
     # Matches the nightly files backup bound (held in memory while encrypting).
@@ -229,6 +260,17 @@ class Settings(BaseSettings):
                 raise ValueError("Limits must be positive")
         if self.erasure_log is not None and not self.erasure_log.is_absolute():
             raise ValueError("SH_ERASURE_LOG must be an absolute path")
+        checked_zone(self.schedule_default_timezone)
+        if not 0 < len(self.schedule_title_format) <= 40:
+            raise ValueError("SH_SCHEDULE_TITLE_FORMAT must be 1-40 characters")
+        import datetime
+
+        try:
+            datetime.datetime(2026, 1, 1).strftime(self.schedule_title_format)  # fail at start, not per slot
+        except ValueError as exc:
+            raise ValueError("SH_SCHEDULE_TITLE_FORMAT is not a valid strftime format") from exc
+        if min(self.max_schedules, self.schedule_catch_up_seconds, self.schedule_batch) <= 0:
+            raise ValueError("Limits must be positive")
         if not 0 < len(self.erased_source_label) <= 80:
             raise ValueError("Erased source label must be 1-80 characters")
         if set(self.github_targets) & set(self.repository_targets):

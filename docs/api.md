@@ -47,6 +47,31 @@ removed, not yet erased sources (name only, no text) with
 `GET /workspaces/{id}/sources/removed`. Approved results that used an
 erased source can no longer be delivered (409 `source_permission_revoked`).
 
+## Schedules
+
+`GET/POST /workspaces/{id}/schedules` lists and creates recurring draft runs (owners and
+developers create; every member can list). A schedule has `name`, `title`, optional
+`description`, at least one acceptance criterion in `criteria`, optional `source_ids`, a
+local `hour` and `minute`, `weekdays` (0 is Monday) and an optional IANA `timezone`. When
+omitted, the server default (`SH_SCHEDULE_DEFAULT_TIMEZONE`) is resolved and stored at
+creation, so a later default change never moves existing schedules. At each due slot the
+worker creates one task and one draft run acting for the schedule's creator; results still
+need both approvals and nothing is sent outside the workspace. Scheduled runs pass the same
+checks as a person's (stopped workspace, removed sources, source size, active-run limit)
+and count against the same workspace task and run quotas. Exactly one run is created per
+slot (unique request key); a slot is skipped while the schedule's previous run is active;
+after downtime only the newest missed slot runs, within `SH_SCHEDULE_CATCH_UP_SECONDS`. On
+a DST gap the slot moves to the first valid minute; on a repeated hour it runs once.
+`last_outcome` is one of `started`, `missed`, `skipped_overlap`, `skipped_stopped`,
+`skipped_source`, `skipped_unavailable`, `skipped_limit`, `skipped_queue`, `duplicate`,
+`error` (an unexpected failure: recorded, the schedule moves to its next slot or is
+disabled if it has none) or `disabled_permission` (the creator lost the owner or developer
+role). `POST .../{schedule_id}/state` with `{"enabled": bool}` pauses or resumes (resuming
+never replays the paused period and makes the resuming person the creator; repeating the
+current state changes nothing); `DELETE .../{schedule_id}` removes it. `next_run_at` is the
+next due instant (epoch seconds); `last_slot` is the last slot handled, or the creation or
+resume time before the first one, not necessarily a run.
+
 Maintained by [Zahidul Islam](https://github.com/Zahidulislam2222). See the [documentation index](README.md) and [delivery roadmap](roadmap.md).
 
 ## GitHub deliveries

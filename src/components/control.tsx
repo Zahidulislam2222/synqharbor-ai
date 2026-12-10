@@ -10,6 +10,7 @@ import { ApiError, endsSession, request, type Person, type SessionResponse, type
 import { qrPath } from "@/lib/qr-path";
 import { Conversations } from "./conversations";
 import { Files } from "./files";
+import { Schedules } from "./schedules";
 import styles from "./control.module.css";
 
 export function Control() {
@@ -550,6 +551,8 @@ export function Control() {
         <Conversations base={base} csrf={currentCsrf} members={state.members} me={user.id}
           role={state.workspace.role} busy={busy} run={action} version={state} />
         <Files base={base} csrf={currentCsrf} role={state.workspace.role}
+          busy={busy} run={action} version={state} />
+        <Schedules base={base} csrf={currentCsrf} role={state.workspace.role}
           busy={busy} run={action} version={state} />
         <section className={styles.panel}><h2>{copy.receipts}</h2>{!receipts.length && <p>{copy.noReceipts}</p>}
           {receipts.map((item) => <div key={item.id}><pre>{JSON.stringify(item, null, 2)}</pre>
