@@ -159,7 +159,7 @@
     "items": [
       {
         "title": "Your space, your boundaries.",
-        "description": "Separate workspaces and clear permissions are part of the platform’s design.",
+        "description": "Each workspace is isolated in the database itself, and every member has a role: owner, developer, client or viewer.",
         "icon": "lock"
       },
       {
@@ -180,11 +180,11 @@
     "items": [
       {
         "question": "What is available today?",
-        "answer": "The multipage website and interactive workspace screens are available. Explore rooms, tasks, agent roles, artifacts and approval interactions. Workspace changes stay in the current browser tab."
+        "answer": "Delivery control is live: sign in, create a workspace, invite a client, add source documents, run AI drafting or Python coding work, and approve exact versions. The browser-local workspace is a separate page whose changes stay in your tab."
       },
       {
         "question": "How do agents connect?",
-        "answer": "Agent execution follows the published engineering roadmap. The current website does not connect provider accounts or run code. The planned adapters keep runtime, permissions and model providers separate."
+        "answer": "Each workspace runs agent work on a separate worker. Drafting uses a local model with a separate reviewer and cites only the documents you select. Coding runs execute in an isolated sandbox with no network and must pass protected tests. GitHub delivery uses a repository scope that an operator grants to one workspace."
       },
       {
         "question": "Who is SynqHarbor being built for?",
@@ -192,11 +192,11 @@
       },
       {
         "question": "Can I host the platform myself?",
-        "answer": "Yes. The current website builds to static files and can be hosted on your own infrastructure. The self-hosting guide explains installation, configuration, upgrades and rollback. The authenticated platform follows the roadmap."
+        "answer": "Yes. The source is open, and the self-hosting guide covers the website, the API, the worker, PostgreSQL, local models, the coding sandbox, configuration, upgrades and rollback."
       },
       {
         "question": "Does approving a result publish anything?",
-        "answer": "Approvals in the current workspace update browser-tab state. The future backend must bind authorization to exact artifact versions and separate client content approval from developer release authority."
+        "answer": "Nothing ships until the client and the developer both approve the same exact version. A new version needs fresh approvals from both. The approved version is then recorded as a delivery receipt, or delivered as a Git commit or a GitHub pull request when the workspace has a repository scope."
       }
     ]
   },

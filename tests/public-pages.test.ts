@@ -31,4 +31,11 @@ describe("public website contracts", () => {
     expect(pages.find(page => page.slug === "status")?.description).toContain("point-in-time");
     expect(pages.find(page => page.slug === "docs/scalability")?.sections[0].body).toContain("planning assumptions");
   });
+  it("describes delivered capabilities in the homepage answers, not the browser-only release", () => {
+    // Escaped in 0.4.0: the FAQ still said the site ran no code and approvals only changed tab state.
+    const answers = site.faq.items.map(item => item.answer).join(" ");
+    expect(answers).not.toMatch(/does not connect provider accounts|run code\.|browser-tab state|future backend|follows the (published engineering )?roadmap/i);
+    expect(answers).toContain("approve the same exact version");
+    expect(answers).toContain("isolated sandbox");
+  });
 });
