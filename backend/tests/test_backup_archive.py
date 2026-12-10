@@ -97,7 +97,8 @@ def test_backup_templates_render_every_placeholder() -> None:
     values = {"COMPOSE_PROJECT": "p", "BACKEND_ROOT": "/b", "DATABASE": "d", "DUMP_TIMEOUT_SECONDS": "600",
               "PYTHON": "/py", "BACKUP_ROOT": "/r", "BACKUP_DIRECTORY": "/r/archives",
               "SERVICE_TIMEOUT_SECONDS": "900", "BACKUP_CALENDAR": "*-*-* 03:30:00 UTC",
-              "MAX_DUMP_BYTES": "1048576", "UPLOAD_DIRECTORY": "/s/api/uploads"}
+              "MAX_DUMP_BYTES": "1048576", "UPLOAD_DIRECTORY": "/s/api/uploads",
+              "ERASURE_LOG": "/s/api/erasures.jsonl"}
     for name in ("backup.sh.template", "backup.service.template", "backup.timer.template"):
         rendered = Template((INFRA / name).read_text(encoding="utf-8")).substitute(values)
         expect(not any("${" + key + "}" in rendered for key in values), name + " left a placeholder")
@@ -106,6 +107,8 @@ def test_backup_templates_render_every_placeholder() -> None:
            "shell variables survive rendering")
     expect("--snapshot=" in script and "store " in script.split("pg_dump")[-1], "store runs after, not inside, the dump")
     expect(script.index("store-files") > script.index(" store "), "files are archived after the database dump")
+    expect('install -m 0600 "/s/api/erasures.jsonl"' in script and script.index("erasures.jsonl") > script.index("store-files"),
+           "the erasure log is copied after the archives, owner-only")
     limit_block = script[script.index("ulimit -f"):script.index(")", script.index("dump\"")) + 1]
     expect(script.index("(\n  ulimit -f") < script.index("pg_dump --username") < script.index("\n)\n"),
            "the file-size limit applies to pg_dump only: " + limit_block)

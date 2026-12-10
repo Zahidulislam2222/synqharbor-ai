@@ -746,9 +746,10 @@ Claude Code, Codex, Hermes, and a second model remain optional adapters. Hosted 
 
 **Current status:** Verified subset; phase open. Dedicated local Git publication has
 operator grants, base/file-map hashes, protected tests, separate review, two distinct
-approvals, exact bytes and uncertain-outcome reconciliation. GitHub API/webhooks, isolated
-rendered views and customer deployment connectors remain Deferred, with their
-credential/revocation/destination-recovery gates.
+approvals, exact bytes and uncertain-outcome reconciliation. Since 2026-12-10 the GitHub
+connector is live: a recorded production run on the disposable test repository went from
+request to protected tests, two approvals, review branch, pull request, merge and signed
+webhook. Isolated rendered views and customer deployment connectors remain Deferred.
 
 **Entry checklist and rule closure (added 2026-12-05):**
 - *Owner actions:* O10 disposable public test repository, scoped credential and webhook secret; O7 two humans for the recorded run.

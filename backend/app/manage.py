@@ -16,7 +16,7 @@ from .schemas import PASSWORD_MAX, PASSWORD_MIN, Registration
 from .settings import get_settings
 
 ACTIONS = ["grant-repository", "revoke-repository", "create-user", "set-password", "reset-mfa",
-           "rewrap-mfa-secrets"]
+           "rewrap-mfa-secrets", "reapply-erasures"]
 
 
 def _end_sessions(db: Session, user: User) -> None:
@@ -128,6 +128,12 @@ def main() -> None:
                        else getpass.getpass("Previous session secret: "))
                 rewrapped, unreadable = rewrap_mfa_secrets(db, old, settings.session_secret.get_secret_value())
                 print(f"Re-encrypted {rewrapped} two-step secrets; {unreadable} unreadable and unchanged")
+            elif args.action == "reapply-erasures":
+                from .erasure import reapply
+
+                if settings.erasure_log is None or not settings.erasure_log.is_file():
+                    raise ValueError("SH_ERASURE_LOG is not set or the log file is missing")
+                print(reapply(db, settings.erasure_log, settings.erased_source_label))
             else:
                 update_repository_grant(db, settings, args.workspace, args.target, args.profile,
                                         allowed=args.action == "grant-repository")

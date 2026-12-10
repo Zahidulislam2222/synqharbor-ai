@@ -120,6 +120,17 @@ def install_operations(app: FastAPI, config: Settings, database: Callable[[], It
         return [{"id": row.id, "name": row.name, "text": row.text,
                  "content_hash": row.content_hash, "created_at": row.created_at} for row in rows]
 
+    @app.get(prefix + "/workspaces/{workspace_id}/sources/removed")
+    def removed_sources(workspace_id: str, user: Annotated[User, Depends(actor)],
+                        db: Annotated[Session, Depends(database, scope="function")]) -> list[dict[str, Any]]:
+        """Owner only: removed, not yet erased sources (name only), so they stay erasable."""
+        member(db, workspace_id, user, {"owner"})
+        rows = db.scalars(select(KnowledgeSource).where(KnowledgeSource.workspace_id == workspace_id,
+                                                       KnowledgeSource.revoked_at.is_not(None),
+                                                       KnowledgeSource.erased_at.is_(None))
+                          .order_by(KnowledgeSource.created_at.desc()).limit(config.list_limit))
+        return [{"id": row.id, "name": row.name, "created_at": row.created_at} for row in rows]
+
     @app.post(prefix + "/workspaces/{workspace_id}/sources", status_code=201)
     def add_source(workspace_id: str, payload: SourceInput, user: Annotated[User, Depends(actor)],
                    db: Annotated[Session, Depends(database, scope="function")]) -> dict[str, str]:
@@ -147,3 +158,23 @@ def install_operations(app: FastAPI, config: Settings, database: Callable[[], It
             raise HTTPException(404, detail={"code": "not_found"})
         source.revoked_at = now()
         audit(db, workspace_id, user, "source.revoked", source.id)
+
+    @app.post(prefix + "/workspaces/{workspace_id}/sources/{source_id}/erase", status_code=200)
+    def erase_source_route(workspace_id: str, source_id: str, user: Annotated[User, Depends(actor)],
+                           db: Annotated[Session, Depends(database, scope="function")]) -> dict[str, Any]:
+        """Owner-only: removes the text from the source and every stored run input."""
+        from .erasure import erase_source
+
+        lock_workspace(db, workspace_id)
+        member(db, workspace_id, user, {"owner"})
+        source = db.get(KnowledgeSource, source_id)
+        if not source or source.workspace_id != workspace_id:
+            raise HTTPException(404, detail={"code": "not_found"})
+        if config.erasure_log is None:
+            # Without the off-database log a restore would silently bring the text back.
+            raise HTTPException(503, detail={"code": "erasure_unavailable"})
+        runs = erase_source(db, config.erasure_log, source, user.id, config.erased_source_label)
+        if runs is None:
+            return {"erased": True, "runs_redacted": 0}
+        audit(db, workspace_id, user, "source.erased", source.id)
+        return {"erased": True, "runs_redacted": runs}

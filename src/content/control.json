@@ -112,7 +112,8 @@
     "upload_busy": "Other uploads are in progress. Try again in a moment.",
     "name_taken": "A file with that name already exists in this workspace.",
     "body_limit": "That is too large to send. Files can be up to 10 MB.",
-    "upload_timeout": "The upload took too long. Check your connection and try again."
+    "upload_timeout": "The upload took too long. Check your connection and try again.",
+    "erasure_unavailable": "Permanent erasure is not configured on this server. Contact the operator."
   },
   "repository": "Approved repository scope",
   "noRepository": "No repository selected",
@@ -124,6 +125,9 @@
   "addSource": "Save document",
   "readSource": "Read document",
   "revokeSource": "Remove source from future use",
+  "eraseSource": "Erase permanently",
+  "eraseSourceConfirm": "Erase \"{name}\" permanently? Its text is removed from the workspace, from the inputs of every run that used it, and from draft text and notes those runs kept. Approved results stay in the workspace but can no longer be delivered. Encrypted backups keep it until they expire. This cannot be undone.",
+  "removedSources": "Removed sources (owner only: erase permanently)",
   "members": "Workspace members",
   "removeMember": "Revoke workspace access",
   "executionStopped": "Execution is stopped for this workspace.",

@@ -2612,6 +2612,51 @@
     "summary": "Add Source"
    }
   },
+  "/api/v1/workspaces/{workspace_id}/sources/removed": {
+   "get": {
+    "description": "Owner only: removed, not yet erased sources (name only), so they stay erasable.",
+    "operationId": "removed_sources_api_v1_workspaces__workspace_id__sources_removed_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Removed Sources Api V1 Workspaces  Workspace Id  Sources Removed Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Removed Sources"
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/sources/{source_id}": {
    "delete": {
     "operationId": "revoke_source_api_v1_workspaces__workspace_id__sources__source_id__delete",
@@ -2651,6 +2696,57 @@
      }
     },
     "summary": "Revoke Source"
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/sources/{source_id}/erase": {
+   "post": {
+    "description": "Owner-only: removes the text from the source and every stored run input.",
+    "operationId": "erase_source_route_api_v1_workspaces__workspace_id__sources__source_id__erase_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "source_id",
+      "required": true,
+      "schema": {
+       "title": "Source Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Erase Source Route Api V1 Workspaces  Workspace Id  Sources  Source Id  Erase Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Erase Source Route"
    }
   },
   "/api/v1/workspaces/{workspace_id}/state": {

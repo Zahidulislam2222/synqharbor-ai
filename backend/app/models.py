@@ -290,6 +290,18 @@ class KnowledgeSource(Base):
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
     revoked_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    erased_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class Erasure(Base):
+    """Record of an erasure; the off-database log (SH_ERASURE_LOG) is what survives a restore."""
+    __tablename__ = "erasures"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identity)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    object_id: Mapped[str] = mapped_column(String(36), index=True)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    erased_at: Mapped[int] = mapped_column(BigInteger, default=now)
 
 
 class RepositoryGrant(Base):

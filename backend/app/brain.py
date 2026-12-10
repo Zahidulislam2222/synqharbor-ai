@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .agent_contracts import Draft, Patch, Review, load_content
 from .coordination import lock_workspace
 from .database import system_session
-from .models import AgentRun, Artifact, AuditEvent, Membership, RunEvent, Task, now
+from .models import AgentRun, Artifact, AuditEvent, KnowledgeSource, Membership, RunEvent, Task, now
 from .outbox import emit
 from .provider import Provider
 from .provider_errors import AgentFailure
@@ -256,6 +256,16 @@ class Worker:
             run = db.scalar(select(AgentRun).where(AgentRun.id == assignment.id).with_for_update())
             if not run or run.status != "running" or run.fence != assignment.fence:
                 return
+            sources = run.inputs.get("sources") or []
+            erased = [s["id"] for s in sources if s.get("erased")] or (list(db.scalars(
+                select(KnowledgeSource.id).where(KnowledgeSource.id.in_([s["id"] for s in sources]),
+                                                 KnowledgeSource.erased_at.is_not(None)))) if sources else [])
+            if erased:
+                from .erasure import scrub_evidence
+
+                # A source was erased while this run held its text in memory; whatever the
+                # failure, store no draft text or source names.
+                evidence = scrub_evidence(evidence, None)
             run.status, run.error_code, run.evidence = "failed", code, evidence
             run.finished_at, run.fence, run.lease_until = now(), None, None
             event(db, run, "run.failed")

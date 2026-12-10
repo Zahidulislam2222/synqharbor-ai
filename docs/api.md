@@ -37,6 +37,16 @@ The v1 wire contract limits names to 80 characters, titles to 100, ordinary text
 
 Mutations use task revisions and action request keys where supported. Reusing keys cannot create duplicate consequential actions. Following a timeout, inspect the recorded run/delivery before retrying. Breaking wire-contract changes require a new API version and migration notes.
 
+## Source erasure
+
+`POST /workspaces/{id}/sources/{source_id}/erase` (owner only) permanently removes a
+source's name, text and hash, and their copies in run inputs and run evidence; it returns
+`{"erased": true, "runs_redacted": n}` and repeating it changes nothing. It answers 503
+`erasure_unavailable` when the server has no off-database erasure log. Owners list
+removed, not yet erased sources (name only, no text) with
+`GET /workspaces/{id}/sources/removed`. Approved results that used an
+erased source can no longer be delivered (409 `source_permission_revoked`).
+
 Maintained by [Zahidul Islam](https://github.com/Zahidulislam2222). See the [documentation index](README.md) and [delivery roadmap](roadmap.md).
 
 ## GitHub deliveries

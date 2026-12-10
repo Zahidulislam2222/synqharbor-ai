@@ -70,6 +70,7 @@ export interface WorkspaceState {
 }
 export interface RepositoryScope { target: string; profile: string; name: string; specification: string; files: string[] }
 export interface SourceRecord { id: string; name: string; text: string; content_hash: string }
+export interface RemovedSource { id: string; name: string; created_at: number }
 export interface RunRecord {
   id: string; task_id: string; status: string; mode: string; attempt: number;
   error_code: string | null; evidence: Record<string, unknown>;

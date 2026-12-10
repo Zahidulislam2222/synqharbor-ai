@@ -101,6 +101,10 @@ class Settings(BaseSettings):
     data_directory: Path = Path(__file__).resolve().parents[1] / "data"
     # Private uploads (None turns uploads off). Must be a real directory, not a link.
     upload_directory: Path | None = None
+    # Append-only erasure log kept outside the database and file backups; replayed after
+    # restores with `python -m app.manage reapply-erasures`.
+    erasure_log: Path | None = None
+    erased_source_label: str = "Erased source"
     upload_max_bytes: int = 10485760
     upload_workspace_bytes: int = 209715200
     # Matches the nightly files backup bound (held in memory while encrypting).
@@ -223,6 +227,10 @@ class Settings(BaseSettings):
                      "stream_lookback_seconds", "upload_read_seconds"]:
             if float(getattr(self, name)) <= 0:
                 raise ValueError("Limits must be positive")
+        if self.erasure_log is not None and not self.erasure_log.is_absolute():
+            raise ValueError("SH_ERASURE_LOG must be an absolute path")
+        if not 0 < len(self.erased_source_label) <= 80:
+            raise ValueError("Erased source label must be 1-80 characters")
         if set(self.github_targets) & set(self.repository_targets):
             raise ValueError("GitHub and local repository target names must differ")
         if self.github_targets and self.github_token is None:

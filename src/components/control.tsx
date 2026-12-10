@@ -6,7 +6,7 @@ import { control } from "@/config/control";
 import { assistant } from "@/config/assistant";
 import copy from "@/content/control.json";
 import { ApiError, endsSession, request, type Person, type SessionResponse, type WorkspaceRecord, type WorkspaceState,
-  pullRequestUrl, type RunRecord, type Receipt, type AccountSession, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
+  pullRequestUrl, type RunRecord, type Receipt, type RemovedSource, type AccountSession, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
 import { qrPath } from "@/lib/qr-path";
 import { Conversations } from "./conversations";
 import { Files } from "./files";
@@ -38,6 +38,7 @@ export function Control() {
   const [repositories, setRepositories] = useState<RepositoryScope[]>([]);
   const [repository, setRepository] = useState("");
   const [sources, setSources] = useState<SourceRecord[]>([]);
+  const [removedSources, setRemovedSources] = useState<RemovedSource[]>([]);
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [stopped, setStopped] = useState(false);
   const [invitation, setInvitation] = useState("");
@@ -59,7 +60,7 @@ export function Control() {
     keys.current.clear();
     setWid(next); setState(null); setRuns([]); setReceipts([]);
     setArtifact(null); setInvitation(""); setReadArtifacts([]);
-    setRepositories([]); setRepository(""); setSources([]); setSelectedSources([]); setStopped(false); setFixture("");
+    setRepositories([]); setRepository(""); setSources([]); setRemovedSources([]); setSelectedSources([]); setStopped(false); setFixture("");
   }, []);
   const clearPrivateState = useCallback(() => {
     navigateWorkspace("");
@@ -129,8 +130,10 @@ export function Control() {
       request<SourceRecord[]>(base + "/sources", csrf.current),
       request<{ stopped: boolean }>(base + "/execution", csrf.current),
     ]);
+    const removed = next.workspace.role === "owner"
+      ? await request<RemovedSource[]>(base + "/sources/removed", csrf.current) : [];
     if (!await verifySession(epoch)) return;
-    setState(next); setRuns(jobs); setReceipts(deliveries);
+    setState(next); setRuns(jobs); setReceipts(deliveries); setRemovedSources(removed);
     setRepositories(targets); setSources(documents); setStopped(execution.stopped);
     setSelectedSources((ids) => ids.filter((id) => documents.some((source) => source.id === id)));
     } catch (reason) { if (epoch === generation.current) throw reason; }
@@ -456,7 +459,19 @@ export function Control() {
             {canBuild && <button disabled={busy} onClick={() => { void action(async () => {
               await request(base + `/sources/${source.id}`, csrf.current, {}, "DELETE"); await refresh();
             }); }}>{copy.revokeSource}</button>}
+            {state.workspace.role === "owner" && <button disabled={busy} onClick={() => {
+              if (!window.confirm(copy.eraseSourceConfirm.replace("{name}", source.name))) return;
+              void action(async () => {
+                await request(base + `/sources/${source.id}/erase`, csrf.current, {}); await refresh();
+              });
+            }}>{copy.eraseSource}</button>}
           </div>)}
+          {removedSources.length > 0 && <><h3>{copy.removedSources}</h3>
+            {removedSources.map((source) => <div key={source.id}><p>{source.name}</p>
+              <button disabled={busy} onClick={() => {
+                if (!window.confirm(copy.eraseSourceConfirm.replace("{name}", source.name))) return;
+                void action(async () => { await request(base + `/sources/${source.id}/erase`, csrf.current, {}); await refresh(); });
+              }}>{copy.eraseSource}</button></div>)}</>}
           {canCreateTask && <form onSubmit={(event) => submitForm(event, async (form) => {
             const file = form.get("sourceFile");
             if (file instanceof File && file.size > control.limits.sourceBytes) throw new ApiError("source_context_limit", 422);

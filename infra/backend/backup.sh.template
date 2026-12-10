@@ -30,3 +30,10 @@ ${PYTHON} ${BACKUP_ROOT}/backup_archive.py store ${BACKUP_ROOT}/backup-config.js
 # Upload blobs after the dump: blobs are immutable and deletions wait in trash/ for longer
 # than a backup interval, so every file record in the dump finds its content here.
 ${PYTHON} ${BACKUP_ROOT}/backup_archive.py store-files ${BACKUP_ROOT}/backup-config.json ${UPLOAD_DIRECTORY}
+# The erasure log (ids and times only) is copied whole beside the archives every night and
+# pulled off-host with them. It is append-only, so the newest copy covers every erasure;
+# a restore replays the newest copy, never one kept with an older archive.
+if [ -f "${ERASURE_LOG}" ]; then
+  install -m 0600 "${ERASURE_LOG}" "${BACKUP_DIRECTORY}/erasures.jsonl.next"
+  mv -f "${BACKUP_DIRECTORY}/erasures.jsonl.next" "${BACKUP_DIRECTORY}/erasures.jsonl"
+fi
