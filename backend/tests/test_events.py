@@ -10,14 +10,14 @@ import pytest
 from checks import expect
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import delete, event, select, text, update
+from sqlalchemy import delete, event, select, update
 from sqlalchemy.orm import Session
 
 from app.brain import claim
 from app.database import make_engine, migrate, system_session
 from app.events import StreamSlots
 from app.main import create_app
-from app.models import AgentRun, Membership, Task, User, WorkspaceEvent
+from app.models import AgentRun, Membership, RateBucket, Task, User, WorkspaceEvent, now
 from app.outbox import _collect
 from app.settings import Settings
 
@@ -54,18 +54,19 @@ def clients(tmp_path: Path) -> Iterator[Callable[..., Any]]:
 def test_fixture_threads_do_not_share_one_connection(clients: Callable[..., Any]) -> None:
     # P5-11 regression: a reader that finishes between another thread's flush and commit
     # must not roll that write back. The shared in-memory connection lost the row.
+    # Uses an existing table so it also runs under the restricted PostgreSQL test role.
     engine = clients().state.engine
-    with engine.begin() as connection:
-        connection.execute(text("CREATE TABLE interleave (id INTEGER PRIMARY KEY)"))
-    writer = Session(engine)
-    writer.execute(text("INSERT INTO interleave (id) VALUES (1)"))
-    reader = Session(engine)
-    reader.execute(text("SELECT count(*) FROM interleave")).all()
+    key = "p5-11-" + secrets.token_hex(8)
+    writer = system_session(engine)
+    writer.add(RateBucket(id=key, count=1, expires_at=now() + 60))
+    writer.flush()
+    reader = system_session(engine)
+    reader.scalars(select(RateBucket.id)).all()
     reader.close()
     writer.commit()
-    with engine.connect() as connection:
-        expect(connection.execute(text("SELECT count(*) FROM interleave")).scalar() == 1,
-               "a concurrent reader closing must not undo an uncommitted write")
+    writer.close()
+    with system_session(engine) as db:
+        expect(db.get(RateBucket, key) is not None, "a concurrent reader closing must not undo an uncommitted write")
 
 
 def csrf(client: TestClient) -> dict[str, str]:
