@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### 2026-12-11
+
+- Fixed an intermittent live-update test failure: the test database shared one connection between threads, so a finishing read could undo another thread's unsaved write. The tests now use a temporary database file, and a regression test covers the case. Test-only change; the service already uses separate database connections.
+
 ## 0.4.0 — 2026-12-10
 
 Collects every change deployed since 0.3.0. Database migrations 0003–0012 are additive;

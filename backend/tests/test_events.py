@@ -3,6 +3,7 @@ import secrets
 import threading
 import time
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,7 +17,7 @@ from app.brain import claim
 from app.database import make_engine, migrate, system_session
 from app.events import StreamSlots
 from app.main import create_app
-from app.models import AgentRun, Membership, Task, User, WorkspaceEvent
+from app.models import AgentRun, Membership, RateBucket, Task, User, WorkspaceEvent, now
 from app.outbox import _collect
 from app.settings import Settings
 
@@ -26,12 +27,16 @@ PASSWORD = secrets.token_urlsafe(18)  # generated per run; never a stored creden
 
 
 @pytest.fixture
-def clients() -> Iterator[Callable[..., Any]]:
+def clients(tmp_path: Path) -> Iterator[Callable[..., Any]]:
     built: list[Any] = []
 
     def factory(**overrides: Any) -> Any:
+        # A file database, not "sqlite://": the in-memory engine shares one connection
+        # across threads, so a stream poll ending mid-write rolled back a test thread's
+        # uncommitted insert and the event was never delivered (P5-11).
+        database = tmp_path / ("events-" + str(len(built)) + ".sqlite")
         values: dict[str, Any] = dict(
-            _env_file=None, database_url=SecretStr("sqlite://"),
+            _env_file=None, database_url=SecretStr("sqlite:///" + str(database)),
             session_secret=SecretStr(secrets.token_urlsafe(48)), public_origin=ORIGIN, secure_cookies=False,
             cookie_name="test-session", session_rate_limit=10000, auth_rate_limit=1000, write_rate_limit=1000,
             stream_poll_seconds=0.05, stream_heartbeat_seconds=0.2, stream_max_seconds=1.0)
@@ -44,6 +49,24 @@ def clients() -> Iterator[Callable[..., Any]]:
     yield factory
     for app in built:
         app.state.engine.dispose()
+
+
+def test_fixture_threads_do_not_share_one_connection(clients: Callable[..., Any]) -> None:
+    # P5-11 regression: a reader that finishes between another thread's flush and commit
+    # must not roll that write back. The shared in-memory connection lost the row.
+    # Uses an existing table so it also runs under the restricted PostgreSQL test role.
+    engine = clients().state.engine
+    key = "p5-11-" + secrets.token_hex(8)
+    writer = system_session(engine)
+    writer.add(RateBucket(id=key, count=1, expires_at=now() + 60))
+    writer.flush()
+    reader = system_session(engine)
+    reader.scalars(select(RateBucket.id)).all()
+    reader.close()
+    writer.commit()
+    writer.close()
+    with system_session(engine) as db:
+        expect(db.get(RateBucket, key) is not None, "a concurrent reader closing must not undo an uncommitted write")
 
 
 def csrf(client: TestClient) -> dict[str, str]:
