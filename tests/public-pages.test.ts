@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import pages from "../src/content/pages.json";
 import navigation from "../src/content/navigation.json";
@@ -37,5 +38,15 @@ describe("public website contracts", () => {
     expect(answers).not.toMatch(/does not connect provider accounts|run code\.|browser-tab state|future backend|follows the (published engineering )?roadmap/i);
     expect(answers).toContain("approve the same exact version");
     expect(answers).toContain("isolated sandbox");
+  });
+
+  it("describes two-step sign-in as required for owners on the live service, not merely opt-in", () => {
+    // Escaped in 0.4.0: owners must use two-step sign-in since 2026-12-10, but public copy still called it opt-in.
+    const stale = /opt-in (TOTP )?two-step|optional two-step/i;
+    const website = [...values(pages), ...values(site)].join(" ");
+    expect(website).not.toMatch(stale);
+    expect(website).toMatch(/two-step sign-in[^.]*required for workspace owners/i);
+    const docs = ["README.md", ...readdirSync("docs").filter(name => name.endsWith(".md")).map(name => `docs/${name}`)];
+    for (const file of docs) expect(readFileSync(file, "utf8"), file).not.toMatch(stale);
   });
 });

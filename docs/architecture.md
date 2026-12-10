@@ -26,6 +26,6 @@ Git preparation occurs in an isolated clone with installed hooks. Publication co
 
 ## Operational boundaries
 
-Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote model providers and connectors beyond the GitHub review-branch connector require additional engineering and authorization. Multi-region failover remains a roadmap gate. Opt-in two-step sign-in and PostgreSQL tenant row-level security are implemented; application authorization, restricted database roles and row policies are the present boundary.
+Project-specific services, users, storage, private listeners, resource limits and versioned releases isolate the application on shared infrastructure. General shell execution, arbitrary languages, automatic deployment to customer infrastructure, remote model providers and connectors beyond the GitHub review-branch connector require additional engineering and authorization. Multi-region failover remains a roadmap gate. Two-step sign-in (required for workspace owners on the live service) and PostgreSQL tenant row-level security are implemented; application authorization, restricted database roles and row policies are the present boundary.
 
 Maintained by [Zahidul Islam](https://github.com/Zahidulislam2222). See the [documentation index](README.md) and [delivery roadmap](roadmap.md).

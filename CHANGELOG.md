@@ -7,6 +7,7 @@ each schema release took an encrypted backup first.
 
 ### 2026-12-10
 
+- Corrected the README, docs and website pages that still called two-step sign-in opt-in; the live service requires it for workspace owners. A test now guards the wording.
 - Corrected the homepage answers, which still described the browser-only release; a test now guards them.
 - Coding runs: when AI-written code crashes inside the sandbox (for example a missing import), the run now gets a correction round with the error type instead of stopping; real infrastructure failures still stop the run.
 - Fixed file deletion from the control page: body-less writes now always carry the CSRF token (regression test added).

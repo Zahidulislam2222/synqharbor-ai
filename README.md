@@ -36,7 +36,7 @@ tests; the off-host backup copy and restore drill run from the maintainer's work
 **Security and data protection**
 
 - Argon2 passwords, opaque HttpOnly sessions, exact-origin and CSRF checks on every write.
-- Opt-in TOTP two-step sign-in with QR setup and single-use recovery codes, plus a list of signed-in sessions that can be ended.
+- TOTP two-step sign-in with QR setup and single-use recovery codes, available to every account and required for workspace owners on the live service, plus a list of signed-in sessions that can be ended.
 - PostgreSQL row-level security on all 22 workspace tables, beneath the application's role checks.
 - Permanent source erasure for owners: the text is removed from sources and from every run that used them, and erasures are reapplied after any backup restore. Approved results that used an erased source stay in the workspace but can no longer be delivered.
 - Nightly encrypted database and file backups that the server itself cannot decrypt, an off-host copy and scheduled isolated restore drills.
