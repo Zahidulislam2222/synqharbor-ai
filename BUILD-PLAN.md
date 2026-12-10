@@ -777,9 +777,11 @@ GitHub Free branch protection is available for public repositories; private-repo
 ## Phase 7 Permission aware knowledge and controlled memory
 
 **Current status:** Verified subset; phase open. Selected text/Markdown snapshots have
-IDs/hashes/citations and access/revocation checks before publication. Chunk
-search/retrieval, ingestion workers, embeddings, finer audiences and deletion through
-indexes/backups remain Deferred. Close AUTH-02, MEMORY-01, DATA-01/02 and RETRIEVAL-01.
+IDs/hashes/citations and access/revocation checks before publication. Since 2026-12-10
+owners can permanently erase a source, including its copies in run inputs and run records;
+erasures go to an off-database log that the nightly backup copies and that is replayed
+after any restore (DATA-01 Verified live; DATA-02 host-loss replay Unverified). Chunk
+search/retrieval, ingestion workers, embeddings and finer audiences remain Deferred. Close AUTH-02, MEMORY-01, DATA-01/02 and RETRIEVAL-01.
 Developer memory under Rules 11/16 already exists privately. Product memory and
 assistant conversation do not; their lifecycle, poisoning/isolation and restore
 checks are MEMORY-02/03. Do not count persistent workflow rows as those features.
@@ -809,10 +811,9 @@ PostgreSQL RLS is additional protection: database owners, superusers, and BYPASS
 
 ## Phase 8 Business workflows schedules and reusable skills
 
-**Current status:** Deferred. Earlier phases supply execution/draft/review/approval
-primitives, but no qualified schedule/skill engine or delivered accountability/content
-workflow packs exist. Implement versioned packs and timezone/DST/missed-run/overlap
-behavior, then close SCHED-01, SKILL-01, EVAL-01 and optional MCP-01 before unattended
+**Current status:** Schedules Verified 2026-12-10 (SCHED-01: per-schedule IANA zone,
+DST, overlap, bounded catch-up, exactly-once slots; a live slot fired one draft).
+Versioned accountability/content packs and skills remain Deferred; close SKILL-01, EVAL-01 and optional MCP-01 before unattended
 actions.
 
 **Entry checklist and rule closure (added 2026-12-05):**
@@ -838,11 +839,13 @@ actions.
 
 ## Phase 9 Operations reliability portability and capacity qualification
 
-**Current status:** Verified manual subset; phase open. Health/logs/audit events,
-stop/revoke controls, encrypted off-host archive, exact 21-table isolated restore and
-restart persistence have evidence. Scheduled backups/alerts, correlated telemetry, operated
-SLOs, load/chaos, compatibility, clean-host recreation and handover remain
-Deferred/Unverified. Close OPS-07/08, COMPAT-01 and SCALE-01; the 17.27-second isolated
+**Current status:** Verified subset; phase open. Health/logs/audit events,
+stop/revoke controls, nightly encrypted backups with isolated restore drills, restart
+persistence and a 15-second graceful shutdown have evidence. A free external uptime check
+emails the owner on failure (active once merged to the default branch). A bounded load
+sample (10 requests/s for 60 s on public pages and health: 0 errors, p95 under 450 ms) is a
+measurement, not capacity qualification. Correlated telemetry, operated SLOs, chaos,
+clean-host recreation and handover remain Deferred/Unverified. Close OPS-07/08, COMPAT-01 and SCALE-01; the 17.27-second isolated
 drill is not host-loss RTO.
 
 **Entry checklist and rule closure (added 2026-12-05):**
