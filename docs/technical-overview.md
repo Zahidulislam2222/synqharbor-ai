@@ -100,7 +100,7 @@ Not included: general shell access, arbitrary languages or build systems, automa
 Controls in place: least-privilege service accounts and database roles; private database and inference listeners; no exposure of PostgreSQL, the model server, container sockets or runner state to the Internet; maintained TLS; bounded and redacted logs; runtime secrets kept outside source, browser bundles, logs and command arguments.
 
 Main threats and responses:
-- Stolen or replayed sessions: HttpOnly host-prefixed cookies, rotation at sign-in, revocation, a visible session list and optional two-step sign-in.
+- Stolen or replayed sessions: HttpOnly host-prefixed cookies, rotation at sign-in, revocation, a visible session list and two-step sign-in, which the live service requires for workspace owners.
 - Cross-site requests: exact origin checks and CSRF tokens on every write.
 - Cross-tenant access: role checks on every request plus database row-level security.
 - Prompt injection through documents or messages: model output is treated as untrusted data and never grants permissions; humans approve exact content.

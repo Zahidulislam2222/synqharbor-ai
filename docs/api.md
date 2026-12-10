@@ -10,7 +10,7 @@ The authenticated control plane uses `/api/v1`. Its exact machine-readable contr
 4. `POST /auth/register` is controlled by `SH_REGISTRATION_ENABLED`. The hosted release uses operator-managed account creation.
 5. `POST /auth/mfa/enroll` returns a new authenticator key; `POST /auth/mfa/confirm` with a current `code` and the account `password` turns two-step sign-in on and returns single-use recovery codes once; `POST /auth/mfa/disable` with a current code or recovery code turns it off. `GET /auth/session` reports `mfa_required` while a sign-in is pending.
 
-Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin writes and missing/stale CSRF tokens are refused. Passwords are Argon2 hashed. Opt-in TOTP two-step sign-in is available to every account (see [security](security.md)). Email ownership verification and self-service password recovery are future work; operators create/recover accounts through a private verified process.
+Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin writes and missing/stale CSRF tokens are refused. Passwords are Argon2 hashed. TOTP two-step sign-in is available to every account, and a deployment can require it for workspace owners, as the live service does (see [security](security.md)). Email ownership verification and self-service password recovery are future work; operators create/recover accounts through a private verified process.
 
 ## Resources
 
