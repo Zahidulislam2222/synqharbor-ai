@@ -6,7 +6,7 @@ import { control } from "@/config/control";
 import { assistant } from "@/config/assistant";
 import copy from "@/content/control.json";
 import { ApiError, endsSession, request, type Person, type SessionResponse, type WorkspaceRecord, type WorkspaceState,
-  type RunRecord, type Receipt, type AccountSession, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
+  pullRequestUrl, type RunRecord, type Receipt, type AccountSession, type Capabilities, type ControlTask, type RepositoryScope, type SourceRecord } from "@/lib/control-api";
 import { qrPath } from "@/lib/qr-path";
 import { Conversations } from "./conversations";
 import { Files } from "./files";
@@ -539,6 +539,8 @@ export function Control() {
         <section className={styles.panel}><h2>{copy.receipts}</h2>{!receipts.length && <p>{copy.noReceipts}</p>}
           {receipts.map((item) => <div key={item.id}><pre>{JSON.stringify(item, null, 2)}</pre>
             <a href={control.apiPrefix + base + `/deliveries/${item.id}/report`} download>{copy.deliveryReport}</a>
+            {pullRequestUrl(item) && <p><a href={pullRequestUrl(item)} target="_blank" rel="noopener noreferrer">{copy.pullRequest}</a>
+              {item.release?.review_status ? " · " + copy.reviewStatus + ": " + item.release.review_status : ""}</p>}
             {canBuild && item.release?.status === "uncertain" && <button disabled={busy} onClick={() => { void action(async () => {
               await request(base + `/deliveries/${item.id}/reconcile`, csrf.current, {}); await refresh();
             }); }}>{copy.reconcile}</button>}

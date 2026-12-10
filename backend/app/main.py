@@ -21,6 +21,7 @@ from .brain_api import install_brain_routes
 from .database import bind_tenant, make_engine, schema_current
 from .events import install_event_routes
 from .files import install_file_routes
+from .github import install_github_routes
 from .models import (
     SESSION_CLIENT_MAX,
     Approval,
@@ -664,6 +665,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     install_event_routes(app, config, engine, database, account, reject)
     install_room_routes(app, config, database, actor, member, audit, reject)
     install_file_routes(app, config, database, actor, member, audit, reject)
+    install_github_routes(app, config, engine)
     install_assistant_routes(app, config, database, session_record, throttle, reject, bind_tenant,
                              provider)
     if config.frontend_directory:

@@ -76,8 +76,18 @@ export interface RunRecord {
   events: { sequence: number; action: string }[];
 }
 export interface Receipt { id: string; task_id: string; content_hash: string; destination: string;
-  release: { status: string; error_code: string | null; receipt: Record<string, unknown> } | null }
+  release: { status: string; error_code: string | null; receipt: Record<string, unknown>;
+    review_status?: string | null } | null }
 export interface Capabilities {
   inference_configured: boolean; runner_configured: boolean;
   fixtures: { id: string; name: string; specification: string }[];
+}
+
+const GITHUB_PULL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
+
+/** Only links GitHub itself issued for a delivery's review branch are shown as links. */
+export function pullRequestUrl(item: Receipt): string | undefined {
+  const pull = item.release?.receipt?.pull_request as { url?: unknown } | null | undefined;
+  const url = typeof pull?.url === "string" ? pull.url : "";
+  return GITHUB_PULL.test(url) ? url : undefined;
 }

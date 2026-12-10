@@ -102,11 +102,13 @@ def migration_config() -> Config:
 # it differs from the current models by exactly these additions; extend this list
 # with each new migration's tables and columns.
 LATER_TABLES = frozenset({"repository_grants", "workspace_execution", "knowledge_sources", "mfa_recovery_codes",
-                          "workspace_events", "rooms", "room_members", "mentions", "stored_files"})
+                          "workspace_events", "rooms", "room_members", "mentions", "stored_files",
+                          "github_deliveries"})
 LATER_COLUMNS = {
     "users": frozenset({"mfa_secret", "mfa_enabled_at", "mfa_last_step", "mfa_failures"}),
     "login_sessions": frozenset({"pending_user_id", "created_at", "client"}),
     "messages": frozenset({"room_id", "parent_id"}),
+    "release_intents": frozenset({"external_status", "external_updated_at"}),
 }
 
 

@@ -227,7 +227,7 @@ class LocalRepository:
 
 
 def process_release(engine: Engine, settings: Settings) -> bool:
-    if not settings.release_repository and not settings.repository_targets:
+    if not settings.release_repository and not settings.repository_targets and not settings.github_targets:
         return False
     # A crashed applying action is reconciled, never blindly replayed.
     with system_session(engine) as db, db.begin():
@@ -259,7 +259,7 @@ def process_release(engine: Engine, settings: Settings) -> bool:
         snapshot = run_inputs["repository"]
         artifact_id, run_id = artifact.id, run.id
     status, error, proof = "uncertain", None, {}
-    repository = LocalRepository(settings)
+    repository: Any = LocalRepository(settings)
     try:
         from .operations import execution_allowed, recheck_sources
 
@@ -275,11 +275,11 @@ def process_release(engine: Engine, settings: Settings) -> bool:
             recheck_sources(db, workspace_id, run_inputs)
             files = None
             if "target" in snapshot:
-                from .repositories import patch_files, run_profile, target_path
+                from .repositories import patch_files, repository_for, run_profile
 
                 profile = run_profile(db, settings, workspace_id, snapshot)
                 files = patch_files(content, profile, snapshot["commit"], snapshot["scope_hash"])
-                repository = LocalRepository(settings, target_path(settings, snapshot["target"]))
+                repository = repository_for(settings, snapshot["target"])
             if uncertain:
                 existing = (repository.reconcile_files(intent_id, snapshot, files, digest) if files is not None
                             else repository.reconcile(intent_id, digest, snapshot["output_path"]))
@@ -312,11 +312,15 @@ def process_release(engine: Engine, settings: Settings) -> bool:
                      "invalid_release_path", "release_security_hook_missing", "release_target_busy", "release_preparation_failed",
                      "repository_permission_revoked", "repository_scope_changed", "repository_unavailable",
                      "workspace_stopped", "source_permission_revoked", "permission_revoked",
-                     "patch_scope_mismatch", "patch_base_mismatch", "invalid_patch", "patch_not_canonical"}:
+                     "patch_scope_mismatch", "patch_base_mismatch", "invalid_patch", "patch_not_canonical",
+                     # GitHub errors raised before the branch ref is created leave nothing visible.
+                     "repository_timeout", "repository_rejected", "repository_context_limit",
+                     "repository_rate_limited"}:
             status = "failed"
         if uncertain:
             # Revocation or an operator stop must never turn an unknown external
-            # outcome into a definite failure. Reconciliation performs no writes.
+            # outcome into a definite failure. Reconciliation writes no content (a GitHub
+            # target may open the missing pull request for its already-published branch).
             status = "uncertain"
         # No retry of an external action with uncertain acceptance.
     except Exception:

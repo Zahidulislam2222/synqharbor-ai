@@ -21,8 +21,27 @@ def target_path(settings: Settings, target: str) -> Path:
     return path.resolve()
 
 
+def target_identity(settings: Settings, target: str) -> str:
+    """What a grant is bound to: the resolved local path, or the GitHub repository branch."""
+    github = settings.github_targets.get(target)
+    if github is not None:
+        return "github:" + github.repository + "@" + github.branch
+    return str(target_path(settings, target))
+
+
+def repository_for(settings: Settings, target: str) -> Any:
+    """The delivery adapter for a configured target (same snapshot/apply/reconcile methods)."""
+    if target in settings.github_targets:
+        from .github import GitHubRepository
+
+        return GitHubRepository(settings, target)
+    from .releases import LocalRepository
+
+    return LocalRepository(settings, target_path(settings, target))
+
+
 def scope_hash(settings: Settings, target: str, profile: RepositoryProfile) -> str:
-    return token_hash(json.dumps({"target": str(target_path(settings, target)),
+    return token_hash(json.dumps({"target": target_identity(settings, target),
                                   "profile": profile.model_dump()}, sort_keys=True))
 
 

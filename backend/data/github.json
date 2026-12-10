@@ -1,0 +1,4 @@
+{
+  "pull_title": "SynqHarbor delivery {short}",
+  "pull_body": "Approved by a client and a developer in SynqHarbor. Release intent {intent}. Content hash {content_hash}. Merging is a separate decision on GitHub."
+}

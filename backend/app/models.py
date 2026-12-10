@@ -311,6 +311,17 @@ class ReleaseIntent(Base):
     lease_until: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     receipt: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # Review state reported by signed GitHub webhooks (open, changed, merged, closed).
+    external_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    external_updated_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class GitHubDelivery(Base):
+    """Webhook delivery ids already processed; GitHub redelivers on timeouts and by hand."""
+    __tablename__ = "github_deliveries"
+    delivery_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    event: Mapped[str] = mapped_column(String(40))
+    received_at: Mapped[int] = mapped_column(BigInteger, default=now, index=True)
 
 
 class WorkspaceEvent(Base):

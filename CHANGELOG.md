@@ -1,5 +1,10 @@
 # Changelog
 
+## Updates 2026-12-10 (version string still 0.3.0)
+
+- Added a GitHub delivery connector: an approved delivery for a GitHub target becomes a review branch and a pull request (the target branch is never written); signed, deduplicated webhooks report the review state (migration 0010).
+- Added a "Using your workspace" guide page, also used by the help assistant.
+
 ## Updates 2026-12-09 (version string still 0.3.0)
 
 - Added PostgreSQL row-level security on every workspace table (migration 0004) beneath the application's membership checks.

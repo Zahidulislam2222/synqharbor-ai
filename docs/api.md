@@ -25,6 +25,7 @@ Never store the session cookie in JavaScript, URLs or localStorage. Cross-origin
 | Task runs, workspace runs | Explicit draft/code submission, bounded durable processing and cancellation |
 | Task artifacts and approvals | Immutable version/hash review and distinct actor decisions |
 | Workspace deliveries | Authorized delivery intent, receipt, downloaded evidence and interrupted release reconciliation |
+| `/integrations/github/webhook` | Signed GitHub `pull_request` events for review branches this service created (no session; HMAC-SHA256) |
 | `/capabilities` | Configured inference/execution availability; configuration alone is not a successful job |
 | `/contact` | Authenticated, bounded contact record; no outbound email delivery is implied |
 
@@ -37,6 +38,27 @@ The v1 wire contract limits names to 80 characters, titles to 100, ordinary text
 Mutations use task revisions and action request keys where supported. Reusing keys cannot create duplicate consequential actions. Following a timeout, inspect the recorded run/delivery before retrying. Breaking wire-contract changes require a new API version and migration notes.
 
 Maintained by [Zahidul Islam](https://github.com/Zahidulislam2222). See the [documentation index](README.md) and [delivery roadmap](roadmap.md).
+
+## GitHub deliveries
+
+For a GitHub repository target, an approved delivery becomes a review branch
+`synqharbor/<release intent id>` with one commit whose parent is the approved base, plus
+a pull request against the target branch. The connector never writes the target branch.
+The delivery's `destination` is `github_pull_request`; its release `receipt` adds
+`repository`, `base_branch`, `branch`, `commit`, `base_commit`, per-file hashes and
+`pull_request` (`number`, `url`). A delivery is `succeeded` only once its pull request
+exists; if the branch was published but the pull request could not be opened, the release
+is `uncertain` (error `pull_request_unavailable`) until reconciliation opens it. `release.review_status` is `open`, `changed` (someone pushed to the
+branch after approval), `closed` or `merged` (final), as reported by signed webhooks; it
+is `null` until GitHub reports an event.
+
+`POST /integrations/github/webhook` accepts only requests whose `X-Hub-Signature-256`
+matches the configured secret (401 otherwise; 404 when no secret is configured). Repeated
+`X-GitHub-Delivery` ids are acknowledged once (`{"result": "duplicate"}`). Only events for
+the pull request this service opened (same repository head, recorded number) count, and
+GitHub's `updated_at` orders them, so a late older event cannot undo a newer state. Bodies
+over the general body limit (64 KiB) are refused; a missed event leaves `review_status`
+stale until it is redelivered from the repository's webhook settings on GitHub.
 
 ## Rooms and threads
 

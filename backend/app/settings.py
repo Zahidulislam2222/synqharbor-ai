@@ -1,10 +1,42 @@
 """The sole owner of environment-dependent backend configuration."""
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Self
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+GITHUB_API = "https://api.github.com"
+
+
+def loopback_test_api(url: str) -> bool:
+    """Only plain http on 127.0.0.1 with a port and no credentials, path or query."""
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return False
+    return (parts.scheme == "http" and parts.hostname == "127.0.0.1" and port is not None
+            and not parts.username and not parts.password and parts.path in {"", "/"}
+            and not parts.query and not parts.fragment and "@" not in parts.netloc)
+
+
+class GitHubTarget(BaseModel):
+    """An operator-approved GitHub repository branch that deliveries are proposed against."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    repository: str
+    branch: str = "main"
+
+    @model_validator(mode="after")
+    def safe_names(self) -> Self:
+        if not re.fullmatch(r"[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}", self.repository) or ".." in self.repository:
+            raise ValueError("GitHub repository must be owner/name")
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}(?:/[A-Za-z0-9._-]{1,100}){0,3}", self.branch) or ".." in self.branch:
+            raise ValueError("GitHub branch name is not allowed")
+        return self
 
 
 class Settings(BaseSettings):
@@ -96,6 +128,18 @@ class Settings(BaseSettings):
     release_repository: Path | None = None
     repository_targets: dict[str, Path] = {}
     repository_context_bytes: int = 12000
+    # GitHub delivery targets (pull requests on approved repositories). Names share one
+    # namespace with repository_targets. The token needs only Contents and Pull requests
+    # write on those repositories; the webhook secret signs incoming GitHub events.
+    github_targets: dict[str, GitHubTarget] = {}
+    github_token: SecretStr | None = None
+    github_webhook_secret: SecretStr | None = None
+    github_api_url: str = GITHUB_API
+    github_timeout: float = 20
+    # Total budget for one connector operation (snapshot, publish or reconcile).
+    github_operation_seconds: float = 60
+    github_dedupe_seconds: int = 604800
+    github_branch_prefix: str = "synqharbor/"
     git_timeout: int = 120
     # Help assistant (read-only, local model). Off unless explicitly enabled and qualified.
     assistant_enabled: bool = False
@@ -179,6 +223,16 @@ class Settings(BaseSettings):
                      "stream_lookback_seconds", "upload_read_seconds"]:
             if float(getattr(self, name)) <= 0:
                 raise ValueError("Limits must be positive")
+        if set(self.github_targets) & set(self.repository_targets):
+            raise ValueError("GitHub and local repository target names must differ")
+        if self.github_targets and self.github_token is None:
+            raise ValueError("GitHub targets need SH_GITHUB_TOKEN")
+        if self.github_api_url != GITHUB_API and not loopback_test_api(self.github_api_url):
+            raise ValueError("GitHub API must be api.github.com (or a loopback test server)")
+        if (self.github_timeout <= 0 or self.github_operation_seconds < self.github_timeout
+                or self.github_dedupe_seconds <= 0
+                or not re.fullmatch(r"[a-z0-9-]{1,30}/", self.github_branch_prefix)):
+            raise ValueError("Invalid GitHub delivery configuration")
         if self.upload_min_free_bytes < 0:  # zero turns the free-space floor off
             raise ValueError("Limits must not be negative")
         if not 0 <= self.mfa_window_steps <= 2:

@@ -48,10 +48,18 @@ def receipt(db: Session, delivery: Delivery) -> dict[str, Any]:
     release = db.scalar(select(ReleaseIntent).where(ReleaseIntent.delivery_id == delivery.id))
     return {"id": delivery.id, "task_id": delivery.task_id, "artifact_id": delivery.artifact_id,
             "content_hash": delivery.content_hash, "created_at": delivery.created_at,
-            "destination": "local_test_repository" if release else "internal_artifact",
+            "destination": destination(db, release),
             "external_deployment": False,
             "release": {"status": release.status, "error_code": release.error_code,
-                        "receipt": release.receipt} if release else None}
+                        "receipt": release.receipt, "review_status": release.external_status} if release else None}
+
+
+def destination(db: Session, release: ReleaseIntent | None) -> str:
+    if release is None:
+        return "internal_artifact"
+    run = db.get(AgentRun, release.run_id)
+    kind = (run.inputs.get("repository") or {}).get("kind") if run else None
+    return "github_pull_request" if kind == "github" else "local_test_repository"
 
 
 def install_brain_routes(
@@ -153,12 +161,11 @@ def install_brain_routes(
                 reject(422, "source_context_limit")
         if repository_profile:
             from .provider_errors import AgentFailure
-            from .releases import LocalRepository
-            from .repositories import scope_hash, target_path
+            from .repositories import repository_for, scope_hash
 
             try:
                 assert payload.repository is not None
-                inputs["repository"] = LocalRepository(config, target_path(config, payload.repository)).snapshot_files(
+                inputs["repository"] = repository_for(config, payload.repository).snapshot_files(
                     repository_profile.files)
                 inputs["repository"].update({"target": payload.repository, "profile": payload.profile,
                     "scope_hash": scope_hash(config, payload.repository, repository_profile)})

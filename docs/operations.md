@@ -35,6 +35,20 @@ checks that each restored file record has content whose hash matches.
 The recovery point is up to one day plus the time since the last successful pull;
 continuous point-in-time recovery is not configured.
 
+## GitHub connector
+
+The GitHub test target is configured with `SH_GITHUB_TARGETS` plus the secrets
+`SH_GITHUB_TOKEN` and `SH_GITHUB_WEBHOOK_SECRET` in the private runtime environment; the
+API and worker both need them. A workspace can only use a target after an operator grant
+(`python -m app.manage grant-repository --workspace ID --target NAME --profile PROFILE`).
+Revoke by deleting the fine-grained token on GitHub and removing the grant; queued
+deliveries then fail before any write. Rotate the webhook secret on GitHub and in the
+runtime environment together. A delivery left `uncertain` is reconciled without writing repository content: if
+its review branch exists with the approved bytes it becomes `succeeded`, otherwise it
+stays `uncertain` for an operator to inspect on GitHub. A delivery whose branch was
+published but whose pull request could not be opened also stays `uncertain` with error `pull_request_unavailable` (its task is not complete); reconciling it opens the pull request, found by branch first so it is never
+duplicated. Reconciliation never writes repository content.
+
 ## Rollback
 
 Keep the previous release, proxy/service configuration and encrypted database backup. Stop new admissions and let bounded work finish or cancel/reconcile it. Restore the previous frontend/API configuration and restart only project services. Database migrations are additive but schema compatibility must be checked; never blindly downgrade a database with accepted writes. If restoration is required, document lost-write scope against RPO, restore to an isolated database, verify rows/authorization, then reopen. Record actual RTO and final parity.

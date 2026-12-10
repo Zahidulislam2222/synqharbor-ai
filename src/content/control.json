@@ -209,5 +209,7 @@
     "delete": "Delete",
     "deleteNamed": "Delete {name}",
     "formerMember": "Former member"
-  }
+  },
+  "pullRequest": "Open pull request on GitHub",
+  "reviewStatus": "Review"
 }

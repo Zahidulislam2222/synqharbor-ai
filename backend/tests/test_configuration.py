@@ -18,8 +18,11 @@ from app.settings import Settings
 def test_every_backend_setting_is_documented() -> None:
     root = Path(__file__).resolve().parents[2]
     tree = ast.parse((root / "backend/app/settings.py").read_text())
-    names = {node.target.id for node in ast.walk(tree) if isinstance(node, ast.AnnAssign)
+    # Only Settings fields are environment variables; nested models (GitHubTarget) are values.
+    settings = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Settings")
+    names = {node.target.id for node in settings.body if isinstance(node, ast.AnnAssign)
              and isinstance(node.target, ast.Name)}
+    assert len(names) > 100, "the Settings class was found"
     example = (root / ".env.example").read_text()
     for name in names:
         assert "SH_" + name.upper() + "=" in example, name
